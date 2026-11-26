@@ -4,7 +4,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let now = ZonedDateTime::now(); // using a local now so the date arithmetic is done in the local timezone
     let my_calendar = Calendar::new()
         .name("example calendar")
-        .timezone("Europe/Berlin")
+        .timezone(&jiff::tz::TimeZone::get("Europe/Berlin")?)?
         .push(
             Event::new()
                 .summary("test event")

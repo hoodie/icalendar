@@ -34,29 +34,39 @@ fn resolve_duration_end(
 /// Accepted by [`Calendar::timezone`].
 ///
 /// Implemented for:
-/// - `&str` and `String` — any IANA timezone name (not validated at compile time)
+/// - `&str` and `String` — stored unchanged, including custom TZIDs
+/// - `&TimeZone` — requires an IANA name; fixed-offset and unnamed zones are rejected
 ///
 /// This trait is sealed; you cannot implement it for your own types.
 pub trait IntoTimezoneId: private::Sealed {
-    /// Convert into an IANA timezone name string.
-    fn into_timezone_id(self) -> String;
+    /// Convert into a timezone identifier, failing if a Jiff zone has no IANA name.
+    fn into_timezone_id(self) -> Result<String, String>;
 }
 
 mod private {
     pub trait Sealed {}
     impl Sealed for &str {}
     impl Sealed for String {}
+    impl Sealed for &super::TimeZone {}
 }
 
 impl IntoTimezoneId for &str {
-    fn into_timezone_id(self) -> String {
-        self.to_owned()
+    fn into_timezone_id(self) -> Result<String, String> {
+        Ok(self.to_owned())
     }
 }
 
 impl IntoTimezoneId for String {
-    fn into_timezone_id(self) -> String {
-        self
+    fn into_timezone_id(self) -> Result<String, String> {
+        Ok(self)
+    }
+}
+
+impl IntoTimezoneId for &TimeZone {
+    fn into_timezone_id(self) -> Result<String, String> {
+        self.iana_name()
+            .map(str::to_owned)
+            .ok_or_else(|| "calendar timezone must have an IANA name".into())
     }
 }
 
@@ -246,16 +256,27 @@ impl Calendar {
 
     /// Set the `X-WR-TIMEZONE` property (the calendar's default timezone).
     ///
-    /// Strings are stored as-is to preserve custom TZIDs.
+    /// Strings are stored as-is to preserve custom TZIDs. A Jiff [`TimeZone`]
+    /// must have an IANA name; fixed-offset and unnamed zones return an error
+    /// without modifying the calendar.
     ///
     /// ```
-    /// # use icalendar::Calendar;
-    /// let cal = Calendar::new().timezone("Europe/Berlin").done();
+    /// # use icalendar::{Calendar, jiff::tz::TimeZone};
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let zone = TimeZone::get("Europe/Berlin")?;
+    /// let cal = Calendar::new().timezone(&zone)?.done();
     /// assert_eq!(cal.get_timezone(), Some("Europe/Berlin"));
+    /// assert_eq!(cal.get_timezone_resolved(), Some(zone));
+    /// # Ok(())
+    /// # }
     /// ```
-    pub fn timezone(&mut self, timezone: impl IntoTimezoneId) -> &mut Self {
-        self.append_property(Property::new("X-WR-TIMEZONE", timezone.into_timezone_id()));
-        self
+    ///
+    /// With Jiff's `static` feature, `jiff::tz::get!("Europe/Berlin")` provides
+    /// a compile-time-checked zone instead of runtime lookup.
+    pub fn timezone(&mut self, timezone: impl IntoTimezoneId) -> Result<&mut Self, String> {
+        let timezone = timezone.into_timezone_id()?;
+        self.append_property(Property::new("X-WR-TIMEZONE", timezone));
+        Ok(self)
     }
 
     /// Returns the `X-WR-TIMEZONE` value, or `None` if unset.
@@ -265,6 +286,15 @@ impl Calendar {
     /// if you need to handle those old calendars.
     pub fn get_timezone(&self) -> Option<&str> {
         self.property_value("X-WR-TIMEZONE")
+    }
+
+    /// Resolve `X-WR-TIMEZONE` using Jiff's timezone database.
+    ///
+    /// Returns `None` if unset or unknown to Jiff. Custom TZIDs remain available
+    /// through [`Calendar::get_timezone`]; embedded `VTIMEZONE` definitions are
+    /// not used for resolution.
+    pub fn get_timezone_resolved(&self) -> Option<TimeZone> {
+        TimeZone::get(self.get_timezone()?).ok()
     }
 
     /// Set `REFRESH-INTERVAL` and `X-PUBLISHED-TTL` if the duration is valid.
@@ -690,13 +720,63 @@ mod tests {
 
     #[test]
     fn timezone_accepts_str() {
-        let calendar = Calendar::new().timezone("Europe/Berlin").done();
+        let calendar = Calendar::new().timezone("Europe/Berlin").unwrap().done();
         assert_eq!(calendar.get_timezone(), Some("Europe/Berlin"));
     }
 
     #[test]
+    fn timezone_accepts_jiff_zone() {
+        let zone = TimeZone::get("Europe/Berlin").unwrap();
+        let calendar = Calendar::new().timezone(&zone).unwrap().done();
+        assert_eq!(calendar.get_timezone(), Some("Europe/Berlin"));
+        assert_eq!(calendar.get_timezone_resolved(), Some(zone));
+        assert!(
+            calendar
+                .to_string()
+                .contains("X-WR-TIMEZONE:Europe/Berlin\r\n")
+        );
+        assert_eq!(
+            calendar
+                .properties
+                .iter()
+                .filter(|p| p.key() == "X-WR-TIMEZONE")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn timezone_rejects_unnamed_zones_without_mutation() {
+        let mut calendar = Calendar::new().timezone("Europe/Berlin").unwrap().done();
+        let original = calendar.clone();
+        for zone in [
+            TimeZone::fixed(jiff::tz::offset(1)),
+            TimeZone::posix("EST5").unwrap(),
+        ] {
+            assert!(calendar.timezone(&zone).is_err());
+            assert_eq!(calendar, original);
+        }
+    }
+
+    #[test]
+    fn timezone_preserves_custom_tzids() {
+        let calendar = Calendar::new()
+            .timezone(String::from("Custom/Zone"))
+            .unwrap()
+            .done();
+        assert_eq!(calendar.get_timezone(), Some("Custom/Zone"));
+        assert!(calendar.get_timezone_resolved().is_none());
+        assert!(
+            calendar
+                .to_string()
+                .contains("X-WR-TIMEZONE:Custom/Zone\r\n")
+        );
+        assert!(Calendar::new().get_timezone_resolved().is_none());
+    }
+
+    #[test]
     fn timezone_writes_only_xwr_timezone() {
-        let calendar = Calendar::new().timezone("Europe/Berlin").done();
+        let calendar = Calendar::new().timezone("Europe/Berlin").unwrap().done();
         let has_timezone_id = calendar.properties.iter().any(|p| p.key() == "TIMEZONE-ID");
         let xwr_count = calendar
             .properties
@@ -720,6 +800,7 @@ mod tests {
             None,
             "get_timezone() must not read TIMEZONE-ID"
         );
+        assert!(calendar.get_timezone_resolved().is_none());
     }
 
     #[test]

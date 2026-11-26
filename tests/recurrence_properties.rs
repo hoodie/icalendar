@@ -3,7 +3,7 @@ use icalendar::{Calendar, Component, Event, Todo};
 #[test]
 fn calendar_views_are_available_without_recurrence_expansion() {
     let mut calendar = Calendar::new();
-    calendar.timezone("Europe/Berlin");
+    calendar.timezone("Europe/Berlin").unwrap();
     calendar.push(Event::new().summary("Meeting").done());
     calendar.push(Todo::new().summary("Prepare").done());
 
