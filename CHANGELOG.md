@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Breaking: Jiff migration in progress
+
+The datetime and duration APIs now use [Jiff](https://docs.rs/jiff/). The duration and all-day workflows are available, though other planned Jiff workflows remain incomplete. Jiff is re-exported as `icalendar::jiff`, with selected types also available at the crate root.
+
+| Previous API | Current replacement |
+| --- | --- |
+| `chrono::NaiveDate`, `NaiveDateTime`, `DateTime<Utc>` inputs | `jiff::civil::Date`, `civil::DateTime`, `Timestamp`; named `ZonedDateTime` inputs keep their `TZID` |
+| Chrono payloads in `DatePerhapsTime` and `CalendarDateTime` | Jiff `civil::Date`, `civil::DateTime`, `Timestamp` payloads; these protocol enums remain public |
+| `DatePerhapsTime::date_naive()` | `DatePerhapsTime::date()` |
+| `chrono::Duration` in TTLs, triggers, alarms and properties | `jiff::Span`; `Calendar::ttl()` accepts fallible conversions from `SignedDuration` |
+| `chrono-tz` timezone conversions and `ymd_hm_tzid` | Construct a Jiff `ZonedDateTime` with `.in_tz("Europe/Berlin")?`; `Calendar::timezone()` currently still accepts string IDs only |
+| Optional `time` conversions; `chrono-tz` and `recurrence` features | Convert to Jiff at the application boundary; no equivalent feature flag |
+| Typed `rrule` rules, `EventLike::recurrence()`/`get_recurrence()`, recurrence expansion and related exports | Keep `RRULE` as a raw property, and use `rdate()`, `exdate()` and `recurrence_id()`; use an external engine for expansion |
+| `EventLike` trait imports and generic bounds | Shared builders are inherent methods on `Event` and `Todo`; `ends()`, `remove_ends()` and `all_day()` are event-only |
+| Same-date zero-length `DTEND` from `Event::all_day()` | `all_day(date)` now writes the exclusive next-day `DTEND`; `lasts(span)` writes `DURATION` and replaces `DTEND`/`DUE` |
+| `Alarm::audio(trigger)` / `Alarm::display(description, trigger)` | `audio()` / `display(description)` return `AlarmBuilder`; select timing with `before_start`, `after_start`, `before_end`, `after_end`, `at`, or `trigger` to produce an `Alarm` |
+| Public `Trigger::Duration` / `DateTime` variants and implicit span/tuple/timestamp conversions | Opaque `Trigger` with directional `Span` constructors and `Trigger::at(Timestamp)`; inspectors and property parsing remain available |
+
+Relative alarm constructors are unchecked and infallible. Pass nonnegative magnitudes; negative spans reverse the named direction. Zero fires at the reference time. Named constructors emit `RELATED` explicitly, while parsed triggers preserve its omission. Unfinished alarm builders cannot be attached or serialized.
+
 ### [v0.17.17](https://github.com/hoodie/icalendar/compare/v0.17.16...v0.17.17) (2026-10-27)
 
 #### Features

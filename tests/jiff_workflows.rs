@@ -69,7 +69,7 @@ fn calendar_views_resolve_floating_values_and_reject_gaps() {
     );
     assert!(calendar.calendar_todos().next().unwrap().due().is_none());
     assert!(calendar.calendar_todos().next().unwrap().length().is_none());
-    calendar.timezone("America/New_York");
+    calendar.timezone("America/New_York").unwrap();
     let event = calendar.calendar_events().next().unwrap();
     assert!(event.start().is_some());
     assert!(event.start_with(Disambiguation::Reject).is_none());
@@ -104,7 +104,7 @@ fn calendar_view_lengths_use_calendar_days_across_dst() {
                 .done(),
         ),
     ]);
-    calendar.timezone("America/New_York");
+    calendar.timezone("America/New_York").unwrap();
 
     let mut events = calendar.calendar_events();
     let nominal_day = events.next().unwrap();
@@ -180,7 +180,7 @@ fn stored_duration_and_length_remain_distinct_for_conflicting_properties() {
         icalendar::CalendarComponent::Event(event),
         icalendar::CalendarComponent::Todo(todo),
     ]);
-    calendar.timezone("UTC");
+    calendar.timezone("UTC").unwrap();
 
     let event = calendar.calendar_events().next().unwrap();
     assert_eq!(
@@ -199,7 +199,7 @@ fn stored_duration_and_length_remain_distinct_for_conflicting_properties() {
 #[test]
 fn all_day_event_length_uses_exclusive_end() {
     let mut calendar = Calendar::from(Event::new().all_day(date(2026, 12, 31)).done());
-    calendar.timezone("Europe/Berlin");
+    calendar.timezone("Europe/Berlin").unwrap();
 
     assert_eq!(
         calendar
@@ -219,7 +219,7 @@ fn calendar_view_lengths_require_both_endpoints() {
         icalendar::CalendarComponent::Event(Event::new().starts(date(2026, 1, 1)).done()),
         icalendar::CalendarComponent::Todo(Todo::new().starts(date(2026, 1, 1)).done()),
     ]);
-    calendar.timezone("UTC");
+    calendar.timezone("UTC").unwrap();
     assert!(
         calendar
             .calendar_events()
@@ -296,7 +296,7 @@ mod test_event_duration {
             .lasts(1.day())
             .done();
         let mut calendar = icalendar::Calendar::from(event);
-        calendar.timezone("America/New_York");
+        calendar.timezone("America/New_York").unwrap();
 
         let resolved_end = calendar.calendar_events().next().unwrap().end().unwrap();
 
@@ -311,7 +311,7 @@ mod test_event_duration {
             .lasts(24.hours())
             .done();
         let mut calendar = icalendar::Calendar::from(event);
-        calendar.timezone("America/New_York");
+        calendar.timezone("America/New_York").unwrap();
 
         let resolved_end = calendar.calendar_events().next().unwrap().end().unwrap();
 
@@ -330,7 +330,7 @@ mod test_event_duration {
         assert_eq!(todo.property_value("DURATION"), Some("P1D"));
 
         let mut calendar = icalendar::Calendar::from(todo);
-        calendar.timezone("America/New_York");
+        calendar.timezone("America/New_York").unwrap();
         let resolved_due = calendar.calendar_todos().next().unwrap().due().unwrap();
 
         assert_eq!(resolved_due.date(), date(2026, 3, 8));
