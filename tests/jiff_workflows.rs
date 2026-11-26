@@ -1,5 +1,6 @@
 use icalendar::{Calendar, CalendarDateTime, DatePerhapsTime, Event, Todo};
 use jiff::{
+    ToSpan as _,
     civil::date,
     tz::{Disambiguation, TimeZone},
 };
@@ -58,15 +59,170 @@ fn calendar_views_resolve_floating_values_and_reject_gaps() {
         icalendar::CalendarComponent::Todo(todo),
     ]);
     assert!(calendar.calendar_events().next().unwrap().start().is_none());
+    assert!(
+        calendar
+            .calendar_events()
+            .next()
+            .unwrap()
+            .length()
+            .is_none()
+    );
     assert!(calendar.calendar_todos().next().unwrap().due().is_none());
+    assert!(calendar.calendar_todos().next().unwrap().length().is_none());
     calendar.timezone("America/New_York");
     let event = calendar.calendar_events().next().unwrap();
     assert!(event.start().is_some());
     assert!(event.start_with(Disambiguation::Reject).is_none());
+    assert!(event.length_with(Disambiguation::Reject).is_none());
     assert_eq!(event.end().unwrap().time().hour(), 3);
+    assert_eq!(event.length().unwrap().fieldwise(), 0.seconds().fieldwise());
     let todo = calendar.calendar_todos().next().unwrap();
     assert!(todo.start().is_some());
     assert_eq!(todo.due().unwrap().time().hour(), 4);
+    assert!(todo.length_with(Disambiguation::Reject).is_none());
+    assert_eq!(todo.length().unwrap().fieldwise(), 1.hour().fieldwise());
+}
+
+#[test]
+fn calendar_view_lengths_use_calendar_days_across_dst() {
+    let start = date(2026, 3, 7).at(12, 0, 0, 0);
+    let next_day = date(2026, 3, 8);
+    let mut calendar = Calendar::from([
+        icalendar::CalendarComponent::Event(Event::new().starts(start).lasts(1.day()).done()),
+        icalendar::CalendarComponent::Event(Event::new().starts(start).lasts(24.hours()).done()),
+        icalendar::CalendarComponent::Event(
+            Event::new()
+                .starts(start)
+                .ends(next_day.at(12, 0, 0, 0))
+                .done(),
+        ),
+        icalendar::CalendarComponent::Todo(Todo::new().starts(start).lasts(1.day()).done()),
+        icalendar::CalendarComponent::Todo(
+            Todo::new()
+                .starts(start)
+                .due(next_day.at(12, 0, 0, 0))
+                .done(),
+        ),
+    ]);
+    calendar.timezone("America/New_York");
+
+    let mut events = calendar.calendar_events();
+    let nominal_day = events.next().unwrap();
+    assert_eq!(
+        nominal_day.get_duration().unwrap().fieldwise(),
+        1.day().fieldwise()
+    );
+    assert_eq!(
+        nominal_day.length().unwrap().fieldwise(),
+        1.day().fieldwise()
+    );
+
+    let exact_day = events.next().unwrap();
+    assert_eq!(
+        exact_day.get_duration().unwrap().fieldwise(),
+        24.hours().fieldwise()
+    );
+    assert_eq!(
+        exact_day.length().unwrap().fieldwise(),
+        1.day().hours(1).fieldwise()
+    );
+
+    let explicit_end = events.next().unwrap();
+    assert!(explicit_end.get_duration().is_none());
+    assert_eq!(
+        explicit_end.length().unwrap().fieldwise(),
+        1.day().fieldwise()
+    );
+
+    let mut todos = calendar.calendar_todos();
+    let duration_todo = todos.next().unwrap();
+    assert_eq!(
+        duration_todo.get_duration().unwrap().fieldwise(),
+        1.day().fieldwise()
+    );
+    assert_eq!(
+        duration_todo.length().unwrap().fieldwise(),
+        1.day().fieldwise()
+    );
+
+    let due_todo = todos.next().unwrap();
+    assert!(due_todo.get_duration().is_none());
+    assert_eq!(due_todo.length().unwrap().fieldwise(), 1.day().fieldwise());
+}
+
+#[test]
+fn get_duration_rejects_invalid_wire_values_without_timezone() {
+    use icalendar::{Component, Property};
+
+    let mut event = Event::new();
+    event.append_property(Property::new("DURATION", "P1W2D"));
+    assert!(event.get_duration().is_none());
+
+    let mut todo = Todo::new();
+    todo.append_property(Property::new("DURATION", "PT24H"));
+    assert_eq!(
+        todo.get_duration().unwrap().fieldwise(),
+        24.hours().fieldwise()
+    );
+}
+
+#[test]
+fn stored_duration_and_length_remain_distinct_for_conflicting_properties() {
+    use icalendar::{Component, Property};
+
+    let start = date(2026, 1, 1);
+    let end = date(2026, 1, 3);
+    let mut event = Event::new().starts(start).ends(end).done();
+    event.append_property(Property::new("DURATION", "P1D"));
+    let mut todo = Todo::new().starts(start).due(end).done();
+    todo.append_property(Property::new("DURATION", "P1D"));
+    let mut calendar = Calendar::from([
+        icalendar::CalendarComponent::Event(event),
+        icalendar::CalendarComponent::Todo(todo),
+    ]);
+    calendar.timezone("UTC");
+
+    let event = calendar.calendar_events().next().unwrap();
+    assert_eq!(event.get_duration().unwrap().fieldwise(), 1.day().fieldwise());
+    assert_eq!(event.length().unwrap().fieldwise(), 2.days().fieldwise());
+    let todo = calendar.calendar_todos().next().unwrap();
+    assert_eq!(todo.get_duration().unwrap().fieldwise(), 1.day().fieldwise());
+    assert_eq!(todo.length().unwrap().fieldwise(), 2.days().fieldwise());
+}
+
+#[test]
+fn all_day_event_length_uses_exclusive_end() {
+    let mut calendar = Calendar::from(Event::new().all_day(date(2026, 12, 31)).done());
+    calendar.timezone("Europe/Berlin");
+
+    assert_eq!(
+        calendar
+            .calendar_events()
+            .next()
+            .unwrap()
+            .length()
+            .unwrap()
+            .fieldwise(),
+        1.day().fieldwise()
+    );
+}
+
+#[test]
+fn calendar_view_lengths_require_both_endpoints() {
+    let mut calendar = Calendar::from([
+        icalendar::CalendarComponent::Event(Event::new().starts(date(2026, 1, 1)).done()),
+        icalendar::CalendarComponent::Todo(Todo::new().starts(date(2026, 1, 1)).done()),
+    ]);
+    calendar.timezone("UTC");
+    assert!(
+        calendar
+            .calendar_events()
+            .next()
+            .unwrap()
+            .length()
+            .is_none()
+    );
+    assert!(calendar.calendar_todos().next().unwrap().length().is_none());
 }
 
 mod test_event_end {

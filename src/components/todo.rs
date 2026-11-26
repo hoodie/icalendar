@@ -47,6 +47,9 @@ impl Todo {
     /// Set the [`DUE`](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.3) property
     ///
     /// See [`CalendarDateTime`](`crate::CalendarDateTime`) for the supported date-time forms.
+    /// Use [`lasts`](Self::lasts) for a stored `DURATION` instead, or
+    /// [`CalendarTodo::length`](crate::CalendarTodo::length) to measure
+    /// the resolved start and due date.
     ///
     /// # Side effects
     /// Setting `DUE` will remove `DURATION`.

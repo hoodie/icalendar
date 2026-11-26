@@ -35,6 +35,10 @@ impl Event {
 
     /// Set the non-inclusive `DTEND` of the event.
     ///
+    /// Use [`lasts`](Self::lasts) for a stored `DURATION` instead, or
+    /// [`CalendarEvent::length`](crate::CalendarEvent::length) to measure
+    /// the resolved start and end.
+    ///
     /// # Side effects
     /// Removes `DURATION`.
     pub fn ends<T: Into<DatePerhapsTime>>(&mut self, date_time: T) -> &mut Self {

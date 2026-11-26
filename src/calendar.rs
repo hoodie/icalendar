@@ -1,6 +1,6 @@
 use crate::components::duration::{format_duration, parse_duration};
 use jiff::{
-    Span, ZonedDateTime,
+    Span, Unit, ZonedDateTime,
     tz::{Disambiguation, TimeZone},
 };
 use std::{fmt, mem, ops::Deref};
@@ -423,6 +423,8 @@ impl<'a> CalendarEvent<'a> {
     }
 
     /// Resolve the end from `DTEND` or `DTSTART` plus `DURATION`, using the calendar timezone.
+    ///
+    /// For the stored `DURATION` alone, see [`Event::get_duration`].
     pub fn end(&self) -> Option<ZonedDateTime> {
         self.end_with(Disambiguation::Compatible)
     }
@@ -438,6 +440,23 @@ impl<'a> CalendarEvent<'a> {
             self.calendar_tz,
             policy,
         )
+    }
+
+    /// Calendar length between the resolved start and end, including days across DST.
+    ///
+    /// Unlike [`Event::get_duration`], this also works with `DTEND` and may
+    /// return a differently expressed span than the stored `DURATION`.
+    pub fn length(&self) -> Option<Span> {
+        self.length_with(Disambiguation::Compatible)
+    }
+
+    /// Calendar length with the specified gap and fold policy.
+    ///
+    /// See [`length`](Self::length) for the difference from [`Event::get_duration`].
+    pub fn length_with(&self, policy: Disambiguation) -> Option<Span> {
+        self.start_with(policy)?
+            .until((Unit::Day, &self.end_with(policy)?))
+            .ok()
     }
 }
 
@@ -485,6 +504,8 @@ impl<'a> CalendarTodo<'a> {
     }
 
     /// Resolve the todo's `DUE` or `DTSTART` plus `DURATION`, using the calendar timezone.
+    ///
+    /// For the stored `DURATION` alone, see [`Todo::get_duration`].
     pub fn due(&self) -> Option<ZonedDateTime> {
         self.due_with(Disambiguation::Compatible)
     }
@@ -500,6 +521,23 @@ impl<'a> CalendarTodo<'a> {
             self.calendar_tz,
             policy,
         )
+    }
+
+    /// Calendar length between the resolved start and due date, including days across DST.
+    ///
+    /// Unlike [`Todo::get_duration`], this also works with `DUE` and may
+    /// return a differently expressed span than the stored `DURATION`.
+    pub fn length(&self) -> Option<Span> {
+        self.length_with(Disambiguation::Compatible)
+    }
+
+    /// Calendar length with the specified gap and fold policy.
+    ///
+    /// See [`length`](Self::length) for the difference from [`Todo::get_duration`].
+    pub fn length_with(&self, policy: Disambiguation) -> Option<Span> {
+        self.start_with(policy)?
+            .until((Unit::Day, &self.due_with(policy)?))
+            .ok()
     }
 }
 
