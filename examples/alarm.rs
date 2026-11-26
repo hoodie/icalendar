@@ -14,7 +14,11 @@ fn main() {
         .due(&soon)
         .status(TodoStatus::NeedsAction)
         .percent_complete(98)
-        .alarm(Alarm::audio(-10.minutes()).duration_and_repeat(1.minute(), 4))
+        .alarm(
+            Alarm::audio()
+                .before_start(10.minutes())
+                .repeat(4, 1.minute()),
+        )
         .done();
 
     let event_test_display = Event::new()
@@ -24,11 +28,9 @@ fn main() {
         .class(Class::Confidential)
         .ends(&now + 1.hour())
         .alarm(
-            Alarm::display(
-                "you should test your implementation",
-                (&now + 1.minute()).timestamp(),
-            )
-            .duration_and_repeat(1.minute(), 4),
+            Alarm::display("you should test your implementation")
+                .at((&now + 1.minute()).timestamp())
+                .repeat(4, 1.minute()),
         )
         .done();
 
@@ -39,11 +41,9 @@ fn main() {
         .due(&soon)
         .status(TodoStatus::NeedsAction)
         .alarm(
-            Alarm::display(
-                "you should test your implementation",
-                (-10.minutes(), Related::End),
-            )
-            .duration_and_repeat(1.minute(), 4),
+            Alarm::display("you should test your implementation")
+                .before_end(10.minutes())
+                .repeat(4, 1.minute()),
         )
         .done();
 
@@ -53,7 +53,11 @@ fn main() {
         .starts(&now)
         .due(&tomorrow)
         .status(TodoStatus::NeedsAction)
-        .alarm(Alarm::audio((&now + 1.minute()).timestamp()).duration_and_repeat(1.minute(), 4))
+        .alarm(
+            Alarm::audio()
+                .at((&now + 1.minute()).timestamp())
+                .repeat(4, 1.minute()),
+        )
         .done();
 
     calendar.push(event_test_display);

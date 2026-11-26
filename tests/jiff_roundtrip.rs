@@ -10,8 +10,9 @@ fn jiff_wire_forms_round_trip() {
         .starts(date(2026, 3, 15))
         .ends(date(2026, 3, 16))
         .alarm(
-            Alarm::display("Reminder", -10.minutes())
-                .duration_and_repeat(1.minute(), 4)
+            Alarm::display("Reminder")
+                .before_start(10.minutes())
+                .repeat(4, 1.minute())
                 .uid("alarm@example.com")
                 .timestamp(stamp)
                 .done(),

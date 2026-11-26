@@ -3,18 +3,27 @@ use icalendar::*;
 fn main() {
     // alarm will occur one minute from now
     let event_with_absolute_audio_alarm = Event::new()
-        .alarm(Alarm::audio(Timestamp::now() + 1.minute()).duration_and_repeat(1.minute(), 4))
+        .alarm(
+            Alarm::audio()
+                .at(Timestamp::now() + 1.minute())
+                .repeat(4, 1.minute()),
+        )
         .done();
 
     // alarm will occur one minute before the start
     let event_with_relative_display_alarm = Event::new()
-        .alarm(Alarm::display("ALARM! ALARM!", -1.minute()).duration_and_repeat(1.minute(), 4))
+        .alarm(
+            Alarm::display("ALARM! ALARM!")
+                .before_start(1.minute())
+                .repeat(4, 1.minute()),
+        )
         .done();
     // alarm will occur one minute before the end
     let event_with_relative_display_alarm_end = Event::new()
         .alarm(
-            Alarm::display("ALARM! ALARM!", (-1.minute(), Related::End))
-                .duration_and_repeat(1.minute(), 4),
+            Alarm::display("ALARM! ALARM!")
+                .before_end(1.minute())
+                .repeat(4, 1.minute()),
         )
         .done();
     event_with_absolute_audio_alarm.print().unwrap();

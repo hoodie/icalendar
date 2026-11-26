@@ -57,7 +57,7 @@ pub use crate::{
     calendar::{Calendar, CalendarComponent, CalendarEvent, CalendarTodo, IntoTimezoneId},
     components::{
         Component, Event, Todo, Venue,
-        alarm::{Alarm, Related, Trigger},
+        alarm::{Alarm, AlarmBuilder, Related, Trigger},
         date_time::{CalendarDateTime, DatePerhapsTime},
     },
     properties::{
