@@ -1,7 +1,7 @@
-use crate::components::duration::{format_duration, parse_duration, span_from_signed};
+use crate::components::duration::{format_duration, parse_duration};
 #[cfg(test)]
 use jiff::ToSpan as _;
-use jiff::{SignedDuration, Span, Timestamp};
+use jiff::{Span, Timestamp};
 use std::{fmt, str::FromStr};
 
 pub use self::properties::{Related, Trigger};
@@ -18,10 +18,12 @@ use super::*;
 ///
 /// ## Triggers
 ///
-/// An alarm can either be triggered at an absolute time or in relation to its event,
-/// so the Trigger can either be an absolute UTC [`Timestamp`] or a [`Span`] plus a
-/// [relation tag](`Related`), which defines wether the duration is related to the events start or
-/// end.
+/// Choose a relative time with [`AlarmBuilder::before_start`],
+/// [`AlarmBuilder::after_start`], [`AlarmBuilder::before_end`], or
+/// [`AlarmBuilder::after_end`], or an absolute [`Timestamp`] with [`AlarmBuilder::at`].
+/// Selecting a trigger finishes the builder and produces an attachable alarm.
+/// Reusable configurations can be built with [`Trigger`] and passed to
+/// [`AlarmBuilder::trigger`].
 ///
 /// ## Action
 ///
@@ -39,24 +41,24 @@ use super::*;
 ///  // alarm will occur one minute from now
 ///  let event_with_absolute_audio_alarm = Event::new()
 ///      .alarm(
-///          Alarm::audio(Timestamp::now() + 1.minute())
-///          .duration_and_repeat(1.minute(), 4)
+///          Alarm::audio().at(Timestamp::now() + 1.minute())
+///          .repeat(4, 1.minute())
 ///      )
 ///      .done();
 ///
 ///  // alarm will occur one minute before the start
 ///  let event_with_relative_display_alarm = Event::new()
 ///      .alarm(
-///          Alarm::display("ALARM! ALARM!", -1.minute())
-///          .duration_and_repeat(1.minute(), 4)
+///          Alarm::display("ALARM! ALARM!").before_start(1.minute())
+///          .repeat(4, 1.minute())
 ///      )
 ///      .done();
 ///
 ///  // alarm will occur one minute before the end
 ///  let event_with_relative_display_alarm_end = Event::new()
 ///      .alarm(
-///          Alarm::display("ALARM! ALARM!", (-1.minute(), Related::End))
-///          .duration_and_repeat(1.minute(), 4)
+///          Alarm::display("ALARM! ALARM!").before_end(1.minute())
+///          .repeat(4, 1.minute())
 ///      )
 ///      .done();
 /// ```
@@ -100,12 +102,11 @@ impl Alarm {
     ///
     /// `x-prop / iana-prop`
     ///
-    pub fn audio<T: Into<Trigger>>(trigger: T) -> Self {
-        let trigger: Trigger = trigger.into();
-        Alarm::default()
-            .append_property(Action::Audio)
-            .append_property(trigger)
-            .done()
+    /// Select a trigger on the returned [`AlarmBuilder`] before attaching it.
+    pub fn audio() -> AlarmBuilder {
+        AlarmBuilder {
+            alarm: Alarm::default().append_property(Action::Audio).done(),
+        }
     }
 
     /// Creates a new Display-
@@ -127,14 +128,14 @@ impl Alarm {
     ///  and MAY occur more than once.
     ///
     /// `x-prop / iana-prop`
-    // TODO: make descript `impl ToString`
-    pub fn display(description: &str, trigger: impl Into<Trigger>) -> Self {
-        let trigger: Trigger = trigger.into();
-        Alarm::default()
-            .append_property(Action::Display)
-            .append_property(trigger)
-            .add_property("DESCRIPTION", description)
-            .done()
+    /// Select a trigger on the returned [`AlarmBuilder`] before attaching it.
+    pub fn display(description: &str) -> AlarmBuilder {
+        AlarmBuilder {
+            alarm: Alarm::default()
+                .append_property(Action::Display)
+                .add_property("DESCRIPTION", description)
+                .done(),
+        }
     }
 
     /// Creates a new Email-
@@ -166,8 +167,7 @@ impl Alarm {
     ///
     /// `attach / x-prop / iana-prop`
     #[allow(dead_code)]
-    fn email(description: &str, trigger: impl Into<Trigger>, summary: &str) -> Self {
-        let trigger: Trigger = trigger.into();
+    fn email(description: &str, trigger: Trigger, summary: &str) -> Self {
         Alarm::default()
             .append_property(Action::Email)
             .append_property(trigger)
@@ -176,37 +176,40 @@ impl Alarm {
             .done()
     }
 
-    /// Sets the
-    /// [`REPEAT`](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.2) and
-    /// [`DURATION`](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5) property,
-    /// which must not occur independent from one another.
-    /// This infallible builder does not validate the interval or repeat count;
-    /// use [`Alarm::try_duration_and_repeat`] for checked input.
-    pub fn duration_and_repeat<R: Into<Repeat>>(mut self, duration: Span, repeat_count: R) -> Self {
-        self.append_property(duration);
-        self.append_property(repeat_count.into());
+    /// Repeat the alarm `count` additional times, separated by `interval`.
+    ///
+    /// Sets both [`REPEAT`](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.2)
+    /// and [`DURATION`](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.2.5).
+    /// This infallible builder does not validate either value;
+    /// use [`Alarm::try_repeat`] for checked input.
+    pub fn repeat<R: Into<Repeat>>(mut self, count: R, interval: Span) -> Self {
+        self.append_property(interval);
+        self.append_property(count.into());
         self
     }
 
-    /// Set `DURATION` and `REPEAT` if both values are valid.
-    pub fn try_duration_and_repeat<R: Into<Repeat>, D: TryInto<Span>>(
+    /// Set `REPEAT` and `DURATION` if both values are valid.
+    ///
+    /// The count and interval must be positive. The interval must be an RFC 5545
+    /// duration, without years, months, or fractional seconds.
+    pub fn try_repeat<R: Into<Repeat>, D: TryInto<Span>>(
         mut self,
-        duration: D,
-        repeat_count: R,
+        count: R,
+        interval: D,
     ) -> Result<Self, String>
     where
         D::Error: fmt::Display,
     {
-        let duration = duration.try_into().map_err(|error| error.to_string())?;
-        format_duration(duration)?;
-        if !duration.is_positive() {
+        let interval = interval.try_into().map_err(|error| error.to_string())?;
+        format_duration(interval)?;
+        if !interval.is_positive() {
             return Err("alarm repeat duration must be positive".into());
         }
-        let repeat: Repeat = repeat_count.into();
+        let repeat: Repeat = count.into();
         if repeat.is_zero() {
             return Err("alarm repeat count must be positive".into());
         }
-        self.append_property(duration);
+        self.append_property(interval);
         self.append_property(repeat);
         Ok(self)
     }
@@ -255,15 +258,104 @@ impl Alarm {
     //}
 }
 
+/// An alarm waiting for its required trigger.
+///
+/// Created by [`Alarm::audio`] or [`Alarm::display`]. Selecting a trigger consumes
+/// this builder and returns an [`Alarm`], ready for repetition or attachment.
+///
+/// ```
+/// use icalendar::{Alarm, Event, ToSpan as _};
+/// let event = Event::new()
+///     .alarm(Alarm::display("Wrap up").before_end(1.minute()).repeat(4, 1.minute()))
+///     .done();
+/// ```
+///
+/// An unfinished builder cannot be attached or serialized:
+///
+/// ```compile_fail
+/// use icalendar::{Alarm, Event};
+/// Event::new().alarm(Alarm::audio());
+/// ```
+///
+/// ```compile_fail
+/// use icalendar::Alarm;
+/// let wire = Alarm::display("Missing trigger").to_string();
+/// ```
+#[derive(Clone, Debug)]
+#[must_use = "select a trigger to finish building the alarm"]
+pub struct AlarmBuilder {
+    alarm: Alarm,
+}
+
+impl AlarmBuilder {
+    /// Trigger `interval` before the parent's start. See [`Trigger::before_start`].
+    ///
+    /// Pass a nonnegative span; zero triggers exactly at the start. Negative spans
+    /// reverse the direction and make little kittens cry. No validation is performed.
+    pub fn before_start(self, interval: Span) -> Alarm {
+        self.trigger(Trigger::before_start(interval))
+    }
+
+    /// Trigger `interval` after the parent's start. See [`Trigger::after_start`].
+    ///
+    /// Pass a nonnegative span; zero triggers exactly at the start. Negative spans
+    /// reverse the direction and make little kittens cry. No validation is performed.
+    pub fn after_start(self, interval: Span) -> Alarm {
+        self.trigger(Trigger::after_start(interval))
+    }
+
+    /// Trigger `interval` before the parent's end or due time. See [`Trigger::before_end`].
+    ///
+    /// Pass a nonnegative span; zero triggers exactly at the end. Negative spans
+    /// reverse the direction and make little kittens cry. No validation is performed.
+    pub fn before_end(self, interval: Span) -> Alarm {
+        self.trigger(Trigger::before_end(interval))
+    }
+
+    /// Trigger `interval` after the parent's end or due time. See [`Trigger::after_end`].
+    ///
+    /// Pass a nonnegative span; zero triggers exactly at the end. Negative spans
+    /// reverse the direction and make little kittens cry. No validation is performed.
+    pub fn after_end(self, interval: Span) -> Alarm {
+        self.trigger(Trigger::after_end(interval))
+    }
+
+    /// Trigger at an absolute instant, serialized as UTC.
+    ///
+    /// Pass `.timestamp()` explicitly for a zoned datetime.
+    ///
+    /// ```compile_fail
+    /// use icalendar::{Alarm, ZonedDateTime};
+    /// Alarm::audio().at(ZonedDateTime::now());
+    /// ```
+    pub fn at(self, timestamp: Timestamp) -> Alarm {
+        self.trigger(Trigger::at(timestamp))
+    }
+
+    /// Finish the alarm with a reusable trigger configuration.
+    ///
+    /// ```
+    /// use icalendar::{Alarm, Trigger, ToSpan as _};
+    /// let reminder = Trigger::before_end(5.minutes());
+    /// let audio = Alarm::audio().trigger(reminder);
+    /// let display = Alarm::display("Wrap up").trigger(reminder);
+    /// ```
+    pub fn trigger(mut self, trigger: Trigger) -> Alarm {
+        self.alarm.append_property(trigger);
+        self.alarm
+    }
+}
+
 #[test]
 fn test_audio() {
-    let alarm = Alarm::audio((15.minutes(), Related::Start))
-        .duration_and_repeat(5.minutes(), 3)
+    let alarm = Alarm::audio()
+        .after_start(15.minutes())
+        .repeat(3, 5.minutes())
         .done();
     assert_eq!(alarm.get_action(), Some(Action::Audio));
     assert_eq!(
         alarm.get_trigger(),
-        Some(Trigger::Duration(15.minutes(), Related::Start.into()))
+        Some(Trigger::after_start(15.minutes()))
     );
     assert_eq!(
         alarm
@@ -282,7 +374,7 @@ fn test_audio() {
 fn test_display() {
     let now = CalendarDateTime::now().try_into_utc().unwrap();
 
-    let alarm = Alarm::display("test alarm with display", now);
+    let alarm = Alarm::display("test alarm with display").at(now);
     assert_eq!(alarm.get_action(), Some(Action::Display));
     assert_eq!(alarm.get_trigger().unwrap().as_date_time().unwrap(), &now);
     assert_eq!(alarm.get_description(), Some("test alarm with display"));
@@ -293,7 +385,7 @@ fn test_display() {
 fn test_email() {
     let now = CalendarDateTime::now().try_into_utc().unwrap();
 
-    let alarm = Alarm::email("test alarm with email", now, "important email");
+    let alarm = Alarm::email("test alarm with email", Trigger::at(now), "important email");
     assert_eq!(alarm.get_action(), Some(Action::Email));
     assert_eq!(alarm.get_trigger().unwrap().as_date_time().unwrap(), &now);
     assert_eq!(alarm.get_description(), Some("test alarm with email"));
@@ -429,26 +521,52 @@ pub mod properties {
         )
     }
 
-    /// Describes when an alarm is supposed to occure.
+    /// When an alarm fires: relative to its parent, or at an absolute instant.
     ///
-    /// [RFC 5545, Section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3),
-    /// see also [Alarm Trigger Relationship](https://datatracker.ietf.org/doc/html/rfc5545#section-3.2.14)
-    /// This property specifies when an alarm will trigger.
+    /// Use the named constructors rather than signed spans or `(span, Related)` tuples.
+    /// Pass a nonnegative magnitude to the relative constructors; their names supply the direction. Zero means exactly at the reference time.
+    /// Negative spans reverse the direction and make little kittens cry.
+    ///
+    /// Relative constructors do not validate spans. RFC 5545 durations cannot contain years, months, or fractional seconds.
+    ///
+    /// Start-relative triggers require `DTSTART` on the parent. End-relative triggers require an event's `DTEND` (or `DTSTART` plus `DURATION`),
+    /// or a todo's `DUE`. These parent requirements are not checked by the builder.
+    ///
+    /// ```
+    /// # use icalendar::{Alarm, Trigger, ToSpan as _};
+    /// let trigger = Trigger::before_end(5.minutes());
+    /// let alarm = Alarm::display("Wrap up").trigger(trigger);
+    /// ```
+    ///
+    /// Signed spans and tuples are no longer implicitly converted:
+    ///
+    /// ```compile_fail
+    /// # use icalendar::{Alarm, ToSpan as _};
+    /// Alarm::audio().trigger(-1.minute());
+    /// ```
+    ///
+    /// ```compile_fail
+    /// # use icalendar::{Alarm, Related, ToSpan as _};
+    /// Alarm::audio().trigger((-1.minute(), Related::End));
+    /// ```
+    ///
+    /// See [RFC 5545, Section 3.8.6.3](https://datatracker.ietf.org/doc/html/rfc5545#section-3.8.6.3).
     #[derive(Clone, Copy, Debug)]
-    pub enum Trigger {
-        /// Duration in relation to either Start or End of the event
+    pub struct Trigger(TriggerKind);
+
+    #[derive(Clone, Copy, Debug)]
+    enum TriggerKind {
         Duration(Span, Option<Related>),
-        /// Absolute UTC instant of the trigger
         DateTime(Timestamp),
     }
 
     impl PartialEq for Trigger {
         fn eq(&self, other: &Self) -> bool {
-            match (self, other) {
-                (Self::Duration(left, lrel), Self::Duration(right, rrel)) => {
+            match (&self.0, &other.0) {
+                (TriggerKind::Duration(left, lrel), TriggerKind::Duration(right, rrel)) => {
                     left.fieldwise() == right.fieldwise() && lrel == rrel
                 }
-                (Self::DateTime(left), Self::DateTime(right)) => left == right,
+                (TriggerKind::DateTime(left), TriggerKind::DateTime(right)) => left == right,
                 _ => false,
             }
         }
@@ -457,123 +575,71 @@ pub mod properties {
     impl Eq for Trigger {}
 
     impl Trigger {
-        /// ```
-        /// # use icalendar::*;
-        /// # use jiff::ToSpan as _;
-        /// assert_eq!(
-        ///     Trigger::after_start(1.hour()),
-        ///     Trigger::Duration(1.hour(), Some(Related::Start))
-        /// )
-        /// ```
-        /// please don't supply negative durations, you'll just confuse everybody
-        pub fn after_start(duration: Span) -> Trigger {
-            Trigger::Duration(duration, Some(Related::Start))
+        /// Trigger at an absolute instant, serialized with `VALUE=DATE-TIME` in UTC.
+        pub fn at(timestamp: Timestamp) -> Self {
+            Self(TriggerKind::DateTime(timestamp))
         }
 
-        /// ```
-        /// # use icalendar::*;
-        /// # use jiff::ToSpan as _;
-        /// assert_eq!(
-        ///     Trigger::after_end(1.hour()),
-        ///     Trigger::Duration(1.hour(), Some(Related::End))
-        /// )
-        /// ```
-        /// please don't supply negative durations, you'll just confuse everybody
-        pub fn after_end(duration: Span) -> Trigger {
-            Trigger::Duration(duration, Some(Related::End))
+        /// Trigger `interval` after the parent's `DTSTART`.
+        ///
+        /// Pass a nonnegative span; zero triggers exactly at the start. Negative
+        /// spans reverse the direction and make little kittens cry. No validation
+        /// is performed; see [`Trigger`] for duration and parent requirements.
+        pub fn after_start(interval: Span) -> Self {
+            Self(TriggerKind::Duration(interval, Some(Related::Start)))
         }
 
-        /// ```
-        /// # use icalendar::*;
-        /// # use jiff::ToSpan as _;
-        /// assert_eq!(
-        ///     Trigger::before_start(1.hour()),
-        ///     Trigger::Duration(-1.hour(), Some(Related::Start))
-        /// )
-        /// ```
-        /// please don't supply negative durations, you'll just confuse everybody
-        pub fn before_start(duration: Span) -> Trigger {
-            Trigger::Duration(-duration, Some(Related::Start))
+        /// Trigger `interval` after the event's end or the todo's due time.
+        ///
+        /// Pass a nonnegative span; zero triggers exactly at the end. Negative
+        /// spans reverse the direction and make little kittens cry. No validation
+        /// is performed; see [`Trigger`] for duration and parent requirements.
+        pub fn after_end(interval: Span) -> Self {
+            Self(TriggerKind::Duration(interval, Some(Related::End)))
         }
 
-        /// ```
-        /// # use icalendar::*;
-        /// # use jiff::ToSpan as _;
-        /// assert_eq!(
-        ///     Trigger::before_end(1.hour()),
-        ///     Trigger::Duration(-1.hour(), Some(Related::End))
-        /// )
-        /// ```
-        /// please don't supply negative durations, you'll just confuse everybody
-        pub fn before_end(duration: Span) -> Trigger {
-            Trigger::Duration(-duration, Some(Related::End))
+        /// Trigger `interval` before the parent's `DTSTART`.
+        ///
+        /// Pass a nonnegative span; zero triggers exactly at the start. Negative
+        /// spans reverse the direction and make little kittens cry. No validation
+        /// is performed; see [`Trigger`] for duration and parent requirements.
+        pub fn before_start(interval: Span) -> Self {
+            Self(TriggerKind::Duration(-interval, Some(Related::Start)))
         }
 
-        /// Returns the containing [`Related`] if the [`Trigger`] contains one
+        /// Trigger `interval` before the event's end or the todo's due time.
+        ///
+        /// Pass a nonnegative span; zero triggers exactly at the end. Negative
+        /// spans reverse the direction and make little kittens cry. No validation
+        /// is performed; see [`Trigger`] for duration and parent requirements.
+        pub fn before_end(interval: Span) -> Self {
+            Self(TriggerKind::Duration(-interval, Some(Related::End)))
+        }
+
+        /// The relative reference point, or `None` for absolute triggers and
+        /// parsed relative triggers that omitted `RELATED` (which defaults to start).
         pub fn related(&self) -> Option<Related> {
-            match self {
-                Trigger::Duration(_, related) => *related,
-                Trigger::DateTime(_) => None,
+            match &self.0 {
+                TriggerKind::Duration(_, related) => *related,
+                TriggerKind::DateTime(_) => None,
             }
         }
 
-        /// Returns the containing [`Span`] if the [`Trigger`] contains one
+        /// The signed offset: negative before the reference point, positive after.
+        /// Returns `None` for absolute triggers.
         pub fn as_duration(&self) -> Option<&Span> {
-            match self {
-                Trigger::Duration(duration, _) => Some(duration),
-                Trigger::DateTime(_) => None,
+            match &self.0 {
+                TriggerKind::Duration(duration, _) => Some(duration),
+                TriggerKind::DateTime(_) => None,
             }
         }
 
-        /// Returns the absolute instant, if this trigger contains one
+        /// The absolute instant, or `None` for relative triggers.
         pub fn as_date_time(&self) -> Option<&Timestamp> {
-            match self {
-                Trigger::Duration(..) => None,
-                Trigger::DateTime(dt) => Some(dt),
+            match &self.0 {
+                TriggerKind::Duration(..) => None,
+                TriggerKind::DateTime(dt) => Some(dt),
             }
-        }
-    }
-
-    impl From<Span> for Trigger {
-        fn from(duration: Span) -> Self {
-            Trigger::Duration(duration, None)
-        }
-    }
-
-    impl TryFrom<SignedDuration> for Trigger {
-        type Error = String;
-
-        fn try_from(duration: SignedDuration) -> Result<Self, Self::Error> {
-            Ok(Trigger::Duration(span_from_signed(duration)?, None))
-        }
-    }
-
-    impl From<Timestamp> for Trigger {
-        fn from(dt: Timestamp) -> Self {
-            Trigger::DateTime(dt)
-        }
-    }
-
-    impl From<&Timestamp> for Trigger {
-        fn from(dt: &Timestamp) -> Self {
-            Trigger::DateTime(*dt)
-        }
-    }
-
-    impl From<(Span, Related)> for Trigger {
-        fn from((duration, related): (Span, Related)) -> Self {
-            Trigger::Duration(duration, Some(related))
-        }
-    }
-
-    impl TryFrom<(SignedDuration, Related)> for Trigger {
-        type Error = String;
-
-        fn try_from((duration, related): (SignedDuration, Related)) -> Result<Self, Self::Error> {
-            Ok(Trigger::Duration(
-                span_from_signed(duration)?,
-                Some(related),
-            ))
         }
     }
 
@@ -583,9 +649,7 @@ pub mod properties {
             match (prop.key(), prop.params().get("VALUE").map(Parameter::value)) {
                 ("TRIGGER", Some("DATE-TIME")) => {
                     // date-time needs to be qualified "VALUE=DATE-TIME"
-                    parse_utc_date_time(prop.value())
-                        .map(Trigger::DateTime)
-                        .ok_or(())
+                    parse_utc_date_time(prop.value()).map(Trigger::at).ok_or(())
                 }
                 ("TRIGGER", Some("DURATION") | None) => {
                     // duration is the assumed default or "VALUE=DURATION"
@@ -596,7 +660,7 @@ pub mod properties {
                     let parsed_duration = prop.get_value_as(parse_duration);
 
                     if let Some(duration) = parsed_duration {
-                        Ok(Trigger::Duration(duration, param_related))
+                        Ok(Trigger(TriggerKind::Duration(duration, param_related)))
                     } else {
                         Err(())
                     }
@@ -608,20 +672,20 @@ pub mod properties {
 
     impl From<Trigger> for Property {
         fn from(trigger: Trigger) -> Self {
-            match trigger {
-                Trigger::Duration(duration, Some(related)) => Property::new(
+            match trigger.0 {
+                TriggerKind::Duration(duration, Some(related)) => Property::new(
                     "TRIGGER",
                     format_duration(duration).unwrap_or_else(|_| duration.to_string()),
                 )
                 .append_parameter(related)
                 .done(),
 
-                Trigger::Duration(duration, None) => Property::new(
+                TriggerKind::Duration(duration, None) => Property::new(
                     "TRIGGER",
                     format_duration(duration).unwrap_or_else(|_| duration.to_string()),
                 ),
 
-                Trigger::DateTime(dt) => Property::new("TRIGGER", format_utc_date_time(dt))
+                TriggerKind::DateTime(dt) => Property::new("TRIGGER", format_utc_date_time(dt))
                     .add_parameter("VALUE", "DATE-TIME")
                     .done(),
             }
@@ -630,7 +694,7 @@ pub mod properties {
 
     #[test]
     fn unchecked_alarm_durations_do_not_panic() {
-        let alarm = Alarm::audio(1.month()).duration_and_repeat(1.month(), 0);
+        let alarm = Alarm::audio().after_start(1.month()).repeat(0, 1.month());
         assert_eq!(alarm.property_value("TRIGGER"), Some("P1M"));
         assert_eq!(alarm.property_value("DURATION"), Some("P1M"));
         assert_eq!(alarm.property_value("REPEAT"), Some("0"));
@@ -639,18 +703,21 @@ pub mod properties {
     #[test]
     fn reject_invalid_repeats_and_triggers() {
         assert!(
-            Alarm::audio(-1.minute())
-                .try_duration_and_repeat(0.seconds(), 1)
+            Alarm::audio()
+                .before_start(1.minute())
+                .try_repeat(1, 0.seconds())
                 .is_err()
         );
         assert!(
-            Alarm::audio(-1.minute())
-                .try_duration_and_repeat(1.month(), 1)
+            Alarm::audio()
+                .before_start(1.minute())
+                .try_repeat(1, 1.month())
                 .is_err()
         );
         assert!(
-            Alarm::audio(-1.minute())
-                .try_duration_and_repeat(1.minute(), 0)
+            Alarm::audio()
+                .before_start(1.minute())
+                .try_repeat(0, 1.minute())
                 .is_err()
         );
         assert!(Trigger::try_from(&Property::new("TRIGGER", "P1W2D")).is_err());
@@ -667,7 +734,7 @@ pub mod properties {
 
     #[test]
     fn test_trigger() {
-        let prop: Property = Trigger::from(14.weeks()).into();
+        let prop: Property = Trigger::after_start(14.weeks()).into();
         let mut out = String::new();
         prop.fmt_write(&mut out).unwrap();
     }
@@ -682,21 +749,18 @@ pub mod properties {
             .unwrap()
             .timestamp();
 
-        let property: Property = Trigger::from(now).into();
+        let property: Property = Trigger::at(now).into();
         assert_eq!(property.value(), "20221117T213245Z");
         assert_eq!(
             property.params().get("VALUE").map(Parameter::value),
             Some("DATE-TIME")
         );
 
-        let alarm_with_abs_trigger = Alarm::default().append_property(Trigger::from(now)).done();
+        let alarm_with_abs_trigger = Alarm::default().append_property(Trigger::at(now)).done();
 
         alarm_with_abs_trigger.print().unwrap();
 
-        pretty_assertions::assert_eq!(
-            alarm_with_abs_trigger.get_trigger(),
-            Some(Trigger::DateTime(now))
-        );
+        pretty_assertions::assert_eq!(alarm_with_abs_trigger.get_trigger(), Some(Trigger::at(now)));
     }
 
     #[test]
@@ -707,26 +771,25 @@ pub mod properties {
             .unwrap()
             .timestamp();
 
-        let alarm_with_abs_trigger = Alarm::default().append_property(Trigger::from(&now)).done();
+        let alarm_with_abs_trigger = Alarm::default().append_property(Trigger::at(now)).done();
 
         alarm_with_abs_trigger.print().unwrap();
 
-        pretty_assertions::assert_eq!(
-            alarm_with_abs_trigger.get_trigger(),
-            Some(Trigger::DateTime(now))
-        );
+        pretty_assertions::assert_eq!(alarm_with_abs_trigger.get_trigger(), Some(Trigger::at(now)));
     }
 
     #[test]
     fn test_trigger_dur_from_str() {
         let dur = 15.minutes();
 
-        let alarm_with_rel_trigger = Alarm::default().append_property(Trigger::from(dur)).done();
+        let alarm_with_rel_trigger = Alarm::default()
+            .append_property(Property::new("TRIGGER", "PT15M"))
+            .done();
         alarm_with_rel_trigger.print().unwrap();
 
         pretty_assertions::assert_eq!(
             alarm_with_rel_trigger.get_trigger(),
-            Some(Trigger::Duration(dur, None))
+            Some(Trigger(TriggerKind::Duration(dur, None)))
         );
     }
 
@@ -734,13 +797,13 @@ pub mod properties {
     fn test_trigger_dur_from_str_start() {
         let dur = 15.minutes();
         let alarm_with_rel_start_trigger = Alarm::default()
-            .append_property(Trigger::from((dur, Related::Start)))
+            .append_property(Trigger::after_start(dur))
             .done();
 
         alarm_with_rel_start_trigger.print().unwrap();
         pretty_assertions::assert_eq!(
             alarm_with_rel_start_trigger.get_trigger(),
-            Some(Trigger::Duration(dur, Some(Related::Start)))
+            Some(Trigger::after_start(dur))
         );
     }
 }

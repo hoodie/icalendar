@@ -183,10 +183,16 @@ fn stored_duration_and_length_remain_distinct_for_conflicting_properties() {
     calendar.timezone("UTC");
 
     let event = calendar.calendar_events().next().unwrap();
-    assert_eq!(event.get_duration().unwrap().fieldwise(), 1.day().fieldwise());
+    assert_eq!(
+        event.get_duration().unwrap().fieldwise(),
+        1.day().fieldwise()
+    );
     assert_eq!(event.length().unwrap().fieldwise(), 2.days().fieldwise());
     let todo = calendar.calendar_todos().next().unwrap();
-    assert_eq!(todo.get_duration().unwrap().fieldwise(), 1.day().fieldwise());
+    assert_eq!(
+        todo.get_duration().unwrap().fieldwise(),
+        1.day().fieldwise()
+    );
     assert_eq!(todo.length().unwrap().fieldwise(), 2.days().fieldwise());
 }
 
