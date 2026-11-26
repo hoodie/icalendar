@@ -438,11 +438,29 @@ macro_rules! event_component_methods {
 
             /// Sets `DURATION`, replacing `DTEND` or `DUE`.
             ///
+            /// Read the stored value with [`get_duration`](Self::get_duration).
+            /// To measure the resolved endpoints instead,
+            /// use [`CalendarEvent::length`](crate::CalendarEvent::length) or [`CalendarTodo::length`](crate::CalendarTodo::length).
+            ///
             /// The supplied span is not validated. RFC 5545 requires a positive
             /// duration, and date-only starts require days or weeks.
             pub fn lasts(&mut self, duration: jiff::Span) -> &mut Self {
                 self.remove_property($end_property)
                     .append_property(duration)
+            }
+
+            /// Gets the stored `DURATION` span, without resolving any dates.
+            ///
+            /// Returns `None` if the property is missing or invalid; it does not
+            /// infer a duration from `DTEND` or `DUE`. If a malformed component
+            /// contains both, this still returns `DURATION`, while the resolved
+            /// end and length use the explicit `DTEND` or `DUE`.
+            ///
+            /// For the length between resolved endpoints, use
+            /// [`CalendarEvent::length`](crate::CalendarEvent::length) or
+            /// [`CalendarTodo::length`](crate::CalendarTodo::length).
+            pub fn get_duration(&self) -> Option<jiff::Span> {
+                duration::parse_duration(self.property_value("DURATION")?)
             }
 
             /// Sets `RECURRENCE-ID`.
