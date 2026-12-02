@@ -1,26 +1,30 @@
 # Changelog
 
-## Unreleased
+## [Unreleased](https://github.com/hoodie/icalendar/compare/v0.17.17...da43240112e32ed85c4d722af5adb6e0ce352a11) (2026-12-02)
 
-### Breaking: Jiff migration in progress
+### ⚠ BREAKING CHANGE
 
-The datetime and duration APIs now use [Jiff](https://docs.rs/jiff/). The duration and all-day workflows are available, though other planned Jiff workflows remain incomplete. Jiff is re-exported as `icalendar::jiff`, with selected types also available at the crate root.
+* Strings are no longer accepted directly as timezones
+* Remove EventLike and add shared builder methods directly to Event and Todo.
+* Rename date_naive() to date() to match the Jiff date API.
+* Chrono and time date inputs, duration types, and the chrono-tz and time features are removed. Use Jiff civil dates, timestamps, and spans instead.
+* Remove the recurrence feature, RecurrenceError,
+UnvalidatedRRule, rrule re-exports, and recurrence()/get_recurrence().
+Raw RRULE, RDATE, EXDATE, and RECURRENCE-ID remain.
 
-| Previous API | Current replacement |
-| --- | --- |
-| `chrono::NaiveDate`, `NaiveDateTime`, `DateTime<Utc>` inputs | `jiff::civil::Date`, `civil::DateTime`, `Timestamp`; named `ZonedDateTime` inputs keep their `TZID` |
-| Chrono payloads in `DatePerhapsTime` and `CalendarDateTime` | Jiff `civil::Date`, `civil::DateTime`, `Timestamp` payloads; these protocol enums remain public |
-| `DatePerhapsTime::date_naive()` | `DatePerhapsTime::date()` |
-| `chrono::Duration` in TTLs, triggers, alarms and properties | `jiff::Span`; `Calendar::ttl()` accepts fallible conversions from `SignedDuration` |
-| `chrono-tz` timezone conversions and `ymd_hm_tzid` | Construct a Jiff `ZonedDateTime` with `.in_tz("Europe/Berlin")?`; `Calendar::timezone()` currently still accepts string IDs only |
-| Optional `time` conversions; `chrono-tz` and `recurrence` features | Convert to Jiff at the application boundary; no equivalent feature flag |
-| Typed `rrule` rules, `EventLike::recurrence()`/`get_recurrence()`, recurrence expansion and related exports | Keep `RRULE` as a raw property, and use `rdate()`, `exdate()` and `recurrence_id()`; use an external engine for expansion |
-| `EventLike` trait imports and generic bounds | Shared builders are inherent methods on `Event` and `Todo`; `ends()`, `remove_ends()` and `all_day()` are event-only |
-| Same-date zero-length `DTEND` from `Event::all_day()` | `all_day(date)` now writes the exclusive next-day `DTEND`; `lasts(span)` writes `DURATION` and replaces `DTEND`/`DUE` |
-| `Alarm::audio(trigger)` / `Alarm::display(description, trigger)` | `audio()` / `display(description)` return `AlarmBuilder`; select timing with `before_start`, `after_start`, `before_end`, `after_end`, `at`, or `trigger` to produce an `Alarm` |
-| Public `Trigger::Duration` / `DateTime` variants and implicit span/tuple/timestamp conversions | Opaque `Trigger` with directional `Span` constructors and `Trigger::at(Timestamp)`; inspectors and property parsing remain available |
 
-Relative alarm constructors are unchecked and infallible. Pass nonnegative magnitudes; negative spans reverse the named direction. Zero fires at the reference time. Named constructors emit `RELATED` explicitly, while parsed triggers preserve its omission. Unfinished alarm builders cannot be attached or serialized.
+### Features
+
+* accept Jiff timezones in calendars
+([aacf8ab](https://github.com/hoodie/icalendar/commit/aacf8abe8f2bd6e12d636ee9acfa8f6f981a0fe2))
+* add typed alarm trigger and repeat builders
+([a64bc98](https://github.com/hoodie/icalendar/commit/a64bc98f8639832e89498dccdf6d35f8beb3b97f))
+* add calendar lengths for events and todos
+([e9568ce](https://github.com/hoodie/icalendar/commit/e9568ce193ac1b431cab4a14a3d5bf2d100c8b16))
+* support durations in event and todo builders
+([7c536ff](https://github.com/hoodie/icalendar/commit/7c536ff6a6b47942f9bd0980efcb73962ddccfdc))
+* add resolved date getters
+([1d6db0c](https://github.com/hoodie/icalendar/commit/1d6db0cf42658d1ac0fc536d36e2c57fede6f0b3))
 
 ### [v0.17.17](https://github.com/hoodie/icalendar/compare/v0.17.16...v0.17.17) (2026-10-27)
 
