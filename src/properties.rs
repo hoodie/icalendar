@@ -502,6 +502,15 @@ mod tests {
         assert_eq!(expected, buf);
     }
 
+    #[test]
+    fn no_raw_carriage_return_in_serialized_text_property() {
+        let prop = Property::new("DESCRIPTION", "bare\rcr, crlf\r\nx");
+
+        let mut buf = String::new();
+        prop.fmt_write(&mut buf).unwrap();
+        assert_eq!(buf, "DESCRIPTION:bare\\ncr\\, crlf\\nx\r\n");
+    }
+
     #[cfg(feature = "parser")]
     #[test]
     fn preserve_spaces() {
