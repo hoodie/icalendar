@@ -2,11 +2,17 @@
 
 use std::borrow::Cow;
 
+/// Escapes a TEXT value for a content line.
+///
+/// TEXT has a single line-break escape, `\n`, and a raw CR is not allowed
+/// inside a content line, so CRLF and a bare CR are written as `\n` too.
 pub(crate) fn escape_text(input: &str) -> String {
     input
         .replace('\\', r#"\\"#)
         .replace(',', r#"\,"#)
         .replace(';', r#"\;"#)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
         .replace('\n', r#"\n"#)
 }
 
@@ -98,6 +104,13 @@ mod tests {
     #[test]
     fn escape_special_characters() {
         assert_eq!(escape_text("\n\\;,:"), r"\n\\\;\,:");
+    }
+
+    #[test]
+    fn escape_carriage_returns_as_line_breaks() {
+        assert_eq!(escape_text("bare\rcr"), r"bare\ncr");
+        assert_eq!(escape_text("crlf\r\nx"), r"crlf\nx");
+        assert_eq!(escape_text("a\r\r\nb\n\rc"), r"a\n\nb\n\nc");
     }
 
     #[test]
