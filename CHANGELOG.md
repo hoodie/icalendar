@@ -1,5 +1,13 @@
 # Changelog
 
+### [v0.17.18](https://github.com/hoodie/icalendar/compare/v0.17.17...v0.17.18) (2026-12-21)
+
+#### Fixes
+
+* escape carriage returns in TEXT values as line breaks
+([cc20318](https://github.com/hoodie/icalendar/commit/cc203188bac765d370473f3653986371d3d70935)),
+closes [#187](https://github.com/hoodie/icalendar/issues/187)
+
 ### [v0.17.17](https://github.com/hoodie/icalendar/compare/v0.17.16...v0.17.17) (2026-10-27)
 
 #### Features
