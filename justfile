@@ -1,9 +1,14 @@
+# Only show failing tests, keep the summary line
+export NEXTEST_STATUS_LEVEL := "fail"
+export NEXTEST_FINAL_STATUS_LEVEL := "fail"
+export CARGO_TERM_QUIET := "true"
+
 # Default recipe - show available recipes
 default:
     @just --list
 
 # Run all checks (similar to full CI)
-ci: install-deps check check-all-features check-examples check-minimal-versions test-all-features fmt clippy deny
+ci: install-deps check check-all-features check-examples check-wasm check-minimal-versions test-all-features fmt clippy deny
 
 install-deps:
     @cargo install cargo-semver-checks
@@ -22,6 +27,12 @@ check-examples:
     cargo check --examples --all-features
     cargo check --examples --no-default-features
     cargo check --examples --no-default-features --features parser
+
+# Check that the crate builds for wasm32
+check-wasm:
+    cargo check --target wasm32-unknown-unknown
+    cargo check --target wasm32-unknown-unknown --no-default-features
+    cargo check --target wasm32-unknown-unknown --all-features
 
 # Check with beta toolchain
 check-beta:
@@ -55,12 +66,9 @@ test-all-features:
 test-parser:
     cargo nextest run --features parser
 
-# Run tests with chrono-tz feature
-test-tz:
-    cargo nextest run --features chrono-tz
 
 # Run all test variants (includes feature matrix)
-test-all: test test-all-features test-parser test-tz
+test-all: test test-all-features test-parser
 
 # Format check
 fmt:
