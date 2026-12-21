@@ -14,11 +14,34 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
           fetch-tags: true
 
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: Restrict release branches
+        run: |
+          BRANCH="${{ github.ref_name }}"
+          VERSION="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          case "${BRANCH}" in
+            main)
+              ;;
+            0.17.x)
+              case "${VERSION}" in
+                0.17.*) ;;
+                *)
+                  echo "Error: branch ${BRANCH} may only release 0.17.x versions, found ${VERSION}"
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              echo "Error: releases are only allowed from main or 0.17.x, not ${BRANCH}"
+              exit 1
+              ;;
+          esac
+          echo "Releasing ${VERSION} from ${BRANCH}"
 
       - name: Get latest tag
         id: tag
