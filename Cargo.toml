@@ -19,6 +19,8 @@ exclude = ["fixtures", ".github", ".gitignore", "*.json"]
 [features]
 default = ["parser"]
 parser = ["dep:nom", "dep:nom-language"]
+# Reject a bare `YYYYMMDD` (no `VALUE=DATE`) as a date.
+# Without it, such values are leniently read as `DatePerhapsTime::Date`.
 strict-dates = []
 
 [dependencies]

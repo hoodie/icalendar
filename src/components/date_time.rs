@@ -11,6 +11,13 @@ fn digits(value: &str) -> bool {
     value.bytes().all(|byte| byte.is_ascii_digit())
 }
 
+/// Whether a bare `YYYYMMDD` without `VALUE=DATE` is accepted as a date.
+///
+/// Single place for the `strict-dates` policy, shared by every parsing path.
+fn bare_date_allowed(has_value_param: bool, has_tzid_param: bool) -> bool {
+    !cfg!(feature = "strict-dates") && !has_value_param && !has_tzid_param
+}
+
 pub(crate) fn parse_date(value: &str) -> Option<civil::Date> {
     if value.len() != 8 || !digits(value) {
         return None;
@@ -279,15 +286,11 @@ impl DatePerhapsTime {
         if let Some(date_time) = CalendarDateTime::from_property(property) {
             return Some(Self::DateTime(date_time));
         }
-        #[cfg(not(feature = "strict-dates"))]
-        {
-            if property.params().get("VALUE").is_some() || property.params().get("TZID").is_some() {
-                return None;
-            }
+        let has_value = property.params().get("VALUE").is_some();
+        let has_tzid = property.params().get("TZID").is_some();
+        if bare_date_allowed(has_value, has_tzid) {
             parse_date(value).map(Self::Date)
-        }
-        #[cfg(feature = "strict-dates")]
-        {
+        } else {
             None
         }
     }
@@ -426,7 +429,7 @@ impl TryFrom<&crate::parser::Property<'_>> for DatePerhapsTime {
             return Ok(Self::DateTime(CalendarDateTime::Utc(timestamp)));
         }
         if let Some(date) = parse_date(raw) {
-            if cfg!(feature = "strict-dates") || value_type.is_some() || tz_param.is_some() {
+            if !bare_date_allowed(value_type.is_some(), tz_param.is_some()) {
                 return Err("DATE requires VALUE=DATE");
             }
             return Ok(Self::Date(date));
