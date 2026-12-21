@@ -17,7 +17,7 @@ use nom::{
     character::complete::{line_ending, multispace0},
     combinator::{cut, opt},
     error::{ContextError, ParseError, context},
-    sequence::{preceded, separated_pair, tuple},
+    sequence::{preceded, separated_pair},
 };
 
 #[cfg(test)]
@@ -254,7 +254,7 @@ fn text_list_values_keep_their_separators() {
 
 #[test]
 fn text_list_vec_roundtrip() {
-    use crate::{Component, Event, EventLike, Todo};
+    use crate::{Component, Event, Todo};
     let tricky = vec!["Room A, 2nd floor", "a;b", r"back\slash", "plain"];
     let calendar = crate::Calendar::new()
         .push(
@@ -288,7 +288,6 @@ fn text_list_vec_roundtrip() {
 
 #[test]
 fn text_list_parsed_from_input() {
-    use crate::EventLike;
     let input = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nRESOURCES:Projector,Room A\\, 2nd floor\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
     let calendar: crate::Calendar = input.parse().unwrap();
     let event = calendar.components.first().unwrap().as_event().unwrap();
@@ -300,7 +299,6 @@ fn text_list_parsed_from_input() {
 
 #[test]
 fn text_list_merges_repeated_lines_from_input() {
-    use crate::EventLike;
     let input = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nCATEGORIES:Work,Personal\r\nCATEGORIES:Urgent\\, maybe\r\nCATEGORIES:Later\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
     let calendar: crate::Calendar = input.parse().unwrap();
     let event = calendar.components.first().unwrap().as_event().unwrap();
@@ -496,10 +494,10 @@ where
 {
     context(
         "property",
-        cut(tuple((
+        cut((
             alt((
                 separated_pair(
-                    tuple((
+                    (
                         // preceded(multispace0, alpha_or_dash), // key
                         cut(context(
                             // this must be interpreted as component by `component()`
@@ -508,7 +506,7 @@ where
                             preceded(multispace0, property_key).map(ParseString::from),
                         )), // key
                         parameters, // params
-                    )),
+                    ),
                     context("property separator", tag(":")), // separator
                     context(
                         "property value",
@@ -527,18 +525,18 @@ where
                 ),
             )),
             opt(line_ending),
-        ))
-        .map(|(((name, params), val), _)| {
-            let val = if crate::value_types::is_text_list(name.as_str()) {
-                val
-            } else if let Some(value_type) = determin_value_type(&name, &params) {
-                val.unescape_by_value_type(value_type)
-            } else {
-                val
-            };
+        )
+            .map(|(((name, params), val), _)| {
+                let val = if crate::value_types::is_text_list(name.as_str()) {
+                    val
+                } else if let Some(value_type) = determin_value_type(&name, &params) {
+                    val.unescape_by_value_type(value_type)
+                } else {
+                    val
+                };
 
-            Property { name, val, params }
-        })),
+                Property { name, val, params }
+            })),
     )
     .parse(input)
 }

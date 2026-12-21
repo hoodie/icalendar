@@ -1,5 +1,38 @@
 # Changelog
 
+## [Unreleased](https://github.com/hoodie/icalendar/compare/v0.17.17...1860952cbc3ad4b76d0f88246ae9702d5f187c2a) (2026-12-21)
+
+### ⚠ BREAKING CHANGE
+
+* Strings are no longer accepted directly as timezones
+* Remove EventLike and add shared builder methods directly to Event and Todo.
+* Rename date_naive() to date() to match the Jiff date API.
+* Chrono and time date inputs, duration types, and the chrono-tz and time features are removed. Use Jiff civil dates, timestamps, and spans instead. See MIGRATING.md for a full upgrade guide.
+* Remove the recurrence feature, RecurrenceError,
+UnvalidatedRRule, rrule re-exports, and recurrence()/get_recurrence().
+Raw RRULE, RDATE, EXDATE, and RECURRENCE-ID remain. Keeping
+features = ["recurrence"] in Cargo.toml now fails with an unknown
+feature error. Stay on 0.17.x if you need typed recurrence.
+See MIGRATING.md for details.
+
+### Features
+
+* accept Jiff timezones in calendars
+([185ef2b](https://github.com/hoodie/icalendar/commit/185ef2b136a061051fb1cd39362573fbf917c0af))
+* add typed alarm trigger and repeat builders
+([fc5dabf](https://github.com/hoodie/icalendar/commit/fc5dabf8363b500bfa8b8c9a754ccbf1b0148eb4))
+* add calendar lengths for events and todos
+([062fc7f](https://github.com/hoodie/icalendar/commit/062fc7f3d30994faf2b86291402a564447fe524f))
+* support durations in event and todo builders
+([f390e00](https://github.com/hoodie/icalendar/commit/f390e008e1710e4b34ff965a44c55f998b968dae))
+* add resolved date getters
+([1f64763](https://github.com/hoodie/icalendar/commit/1f64763b68028705971155a86bd5ef8f368c3684))
+
+### Fixes
+
+* **strict-date:** apply strict-dates consistently
+([029076a](https://github.com/hoodie/icalendar/commit/029076ae02894c4b1679609909c117533d7b4d02))
+
 ### [v0.17.17](https://github.com/hoodie/icalendar/compare/v0.17.16...v0.17.17) (2026-10-27)
 
 #### Features
