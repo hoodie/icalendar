@@ -41,6 +41,7 @@ jobs:
           echo "In sync: ${TAG}"
 
       - name: Check no unreleased commits after tag
+        if: ${{ !contains(steps.tag.outputs.tag, '-rc.') }}
         run: |
           curl -sSfL https://github.com/convco/convco/releases/download/v0.6.4/convco-ubuntu.zip -o convco-ubuntu.zip
           echo "Downloaded hash: $(sha256sum convco-ubuntu.zip)"
