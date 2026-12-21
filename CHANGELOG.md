@@ -1,6 +1,14 @@
 # Changelog
 
-## [Unreleased](https://github.com/hoodie/icalendar/compare/v0.17.17...1860952cbc3ad4b76d0f88246ae9702d5f187c2a) (2026-12-21)
+## [v0.18.0-rc.2](https://github.com/hoodie/icalendar/compare/v0.18.0-rc.1...v0.18.0-rc.2) (2026-12-21)
+
+### Fixes
+
+* escape carriage returns in TEXT values as line breaks
+([a96ffe2](https://github.com/hoodie/icalendar/commit/a96ffe25a6f90d298e9e06a27816ff0650dfb0d8)),
+closes [#187](https://github.com/hoodie/icalendar/issues/187)
+
+## [v0.18.0-rc.1](https://github.com/hoodie/icalendar/compare/v0.17.18...v0.18.0-rc.1) (2026-12-21)
 
 ### ⚠ BREAKING CHANGE
 
@@ -14,6 +22,7 @@ Raw RRULE, RDATE, EXDATE, and RECURRENCE-ID remain. Keeping
 features = ["recurrence"] in Cargo.toml now fails with an unknown
 feature error. Stay on 0.17.x if you need typed recurrence.
 See MIGRATING.md for details.
+
 
 ### Features
 
@@ -32,6 +41,14 @@ See MIGRATING.md for details.
 
 * **strict-date:** apply strict-dates consistently
 ([029076a](https://github.com/hoodie/icalendar/commit/029076ae02894c4b1679609909c117533d7b4d02))
+
+### [v0.17.18](https://github.com/hoodie/icalendar/compare/v0.17.17...v0.17.18) (2026-12-21)
+
+#### Fixes
+
+* escape carriage returns in TEXT values as line breaks
+([cc20318](https://github.com/hoodie/icalendar/commit/cc203188bac765d370473f3653986371d3d70935)),
+closes [#187](https://github.com/hoodie/icalendar/issues/187)
 
 ### [v0.17.17](https://github.com/hoodie/icalendar/compare/v0.17.16...v0.17.17) (2026-10-27)
 
