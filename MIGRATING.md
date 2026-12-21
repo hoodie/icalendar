@@ -237,7 +237,10 @@ event.recurrence_id(...);
 
 To expand occurrences, read the raw `RRULE` string and hand it to an external
 engine such as the [`rrule`](https://docs.rs/rrule) crate. If you rely on
-integrated expansion and cannot do this, stay on 0.17.
+integrated expansion and cannot do this, stay on the 0.17.x series for now.
+
+Keeping `features = ["recurrence"]` in your `Cargo.toml` on 0.18 fails with an
+error about an unknown feature, so remove it when you upgrade.
 
 ## Quick reference
 

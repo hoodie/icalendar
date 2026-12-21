@@ -1,35 +1,37 @@
 # Changelog
 
-## [Unreleased](https://github.com/hoodie/icalendar/compare/v0.17.17...433778cf2abe7a2b1ae56110759c8a43bc61e76c) (2026-12-21)
+## [Unreleased](https://github.com/hoodie/icalendar/compare/v0.17.17...1860952cbc3ad4b76d0f88246ae9702d5f187c2a) (2026-12-21)
 
 ### ⚠ BREAKING CHANGE
 
 * Strings are no longer accepted directly as timezones
 * Remove EventLike and add shared builder methods directly to Event and Todo.
 * Rename date_naive() to date() to match the Jiff date API.
-* Chrono and time date inputs, duration types, and the chrono-tz and time features are removed. Use Jiff civil dates, timestamps, and spans instead.
+* Chrono and time date inputs, duration types, and the chrono-tz and time features are removed. Use Jiff civil dates, timestamps, and spans instead. See MIGRATING.md for a full upgrade guide.
 * Remove the recurrence feature, RecurrenceError,
 UnvalidatedRRule, rrule re-exports, and recurrence()/get_recurrence().
-Raw RRULE, RDATE, EXDATE, and RECURRENCE-ID remain.
-
+Raw RRULE, RDATE, EXDATE, and RECURRENCE-ID remain. Keeping
+features = ["recurrence"] in Cargo.toml now fails with an unknown
+feature error. Stay on 0.17.x if you need typed recurrence.
+See MIGRATING.md for details.
 
 ### Features
 
 * accept Jiff timezones in calendars
-([aacf8ab](https://github.com/hoodie/icalendar/commit/aacf8abe8f2bd6e12d636ee9acfa8f6f981a0fe2))
+([185ef2b](https://github.com/hoodie/icalendar/commit/185ef2b136a061051fb1cd39362573fbf917c0af))
 * add typed alarm trigger and repeat builders
-([a64bc98](https://github.com/hoodie/icalendar/commit/a64bc98f8639832e89498dccdf6d35f8beb3b97f))
+([fc5dabf](https://github.com/hoodie/icalendar/commit/fc5dabf8363b500bfa8b8c9a754ccbf1b0148eb4))
 * add calendar lengths for events and todos
-([e9568ce](https://github.com/hoodie/icalendar/commit/e9568ce193ac1b431cab4a14a3d5bf2d100c8b16))
+([062fc7f](https://github.com/hoodie/icalendar/commit/062fc7f3d30994faf2b86291402a564447fe524f))
 * support durations in event and todo builders
-([7c536ff](https://github.com/hoodie/icalendar/commit/7c536ff6a6b47942f9bd0980efcb73962ddccfdc))
+([f390e00](https://github.com/hoodie/icalendar/commit/f390e008e1710e4b34ff965a44c55f998b968dae))
 * add resolved date getters
-([1d6db0c](https://github.com/hoodie/icalendar/commit/1d6db0cf42658d1ac0fc536d36e2c57fede6f0b3))
+([1f64763](https://github.com/hoodie/icalendar/commit/1f64763b68028705971155a86bd5ef8f368c3684))
 
 ### Fixes
 
 * **strict-date:** apply strict-dates consistently
-([433778c](https://github.com/hoodie/icalendar/commit/433778cf2abe7a2b1ae56110759c8a43bc61e76c))
+([029076a](https://github.com/hoodie/icalendar/commit/029076ae02894c4b1679609909c117533d7b4d02))
 
 ### [v0.17.17](https://github.com/hoodie/icalendar/compare/v0.17.16...v0.17.17) (2026-10-27)
 
