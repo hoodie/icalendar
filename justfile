@@ -43,7 +43,7 @@ test-all-features:
     cargo nextest run --no-default-features
     cargo nextest run --no-default-features --features "parser"
     cargo nextest run --no-default-features --features "parser,strict-dates"
-    cargo nextest run --no-default-features --features "parser,serde_json"
+    cargo nextest run --no-default-features --features "parser,serde"
 
 # Run tests with parser feature
 test-parser:

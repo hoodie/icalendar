@@ -34,7 +34,6 @@ strict-dates = []
 
 [dependencies]
 serde = { version = "1.0.230", optional = true, features = ["derive"] }
-serde_json = { version = "1.0.157", optional = true }
 jiff = "1"
 
 [dependencies.nom]
@@ -56,6 +55,7 @@ version = "1.29"
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"
+serde_json = "1.0.157"
 
 [package.metadata.docs.rs]
 all-features = true
@@ -78,12 +78,12 @@ required-features = ["parser"]
 [[example]]
 name = "ical_to_json"
 path = "examples/ical_to_json.rs"
-required-features = ["parser", "serde", "serde_json"]
+required-features = ["parser", "serde"]
 
 [[example]]
 name = "json_to_ical"
 path = "examples/json_to_ical.rs"
-required-features = ["parser", "serde", "serde_json"]
+required-features = ["parser", "serde"]
 
 [[example]]
 name = "categories"

@@ -52,8 +52,8 @@ jobs:
           - "" # no features
           - "parser" # default feature
           - "parser,strict-dates" # parser variant
-          - "parser,serde_json" # serde_json implies serde
-          - "parser,serde_json,strict-dates" # all features combined
+          - "parser,serde" # serde support
+          - "parser,serde,strict-dates" # all features combined
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
