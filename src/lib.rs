@@ -1,4 +1,8 @@
 #![cfg_attr(feature = "parser", doc = include_str!("../README.md"))]
+#![cfg_attr(
+    not(feature = "parser"),
+    doc = "Strongly typed iCalendar builder and parser (built without the `parser` feature)."
+)]
 #![warn(
     missing_docs,
     missing_copy_implementations,
