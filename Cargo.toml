@@ -14,7 +14,16 @@ repository = "https://github.com/hoodie/icalendar"
 readme = "README.md"
 
 rust-version = "1.88"
-exclude = ["fixtures", ".github", ".gitignore", "*.json"]
+exclude = [
+    "fixtures",
+    ".github",
+    ".gitignore",
+    "*.json",
+    "*.sh",
+    "justfile",
+    "tests",
+    "deny.toml",
+]
 
 [features]
 default = ["parser"]
