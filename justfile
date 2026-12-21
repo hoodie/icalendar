@@ -66,9 +66,12 @@ test-all-features:
 test-parser:
     cargo nextest run --features parser
 
+# Run tests with chrono-tz feature
+test-tz:
+    cargo nextest run --features chrono-tz
 
 # Run all test variants (includes feature matrix)
-test-all: test test-all-features test-parser
+test-all: test test-all-features test-parser test-tz
 
 # Format check
 fmt:
