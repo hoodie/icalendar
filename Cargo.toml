@@ -24,8 +24,8 @@ chrono-tz = ["dep:chrono-tz"]
 recurrence = ["dep:rrule", "chrono-tz", "dep:thiserror"]
 
 [dependencies]
-serde = { version = "1.0.229", optional = true, features = ["derive"] }
-serde_json = { version = "1.0.154", optional = true }
+serde = { version = "1.0.230", optional = true, features = ["derive"] }
+serde_json = { version = "1.0.157", optional = true }
 iso8601 = "0.6.6"
 chrono-tz = { version = "0.10", optional = true }
 time = { version = "0.3.55", optional = true }
