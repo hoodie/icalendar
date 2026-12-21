@@ -22,8 +22,8 @@ parser = ["dep:nom", "dep:nom-language"]
 strict-dates = []
 
 [dependencies]
-serde = { version = "1.0.229", optional = true, features = ["derive"] }
-serde_json = { version = "1.0.154", optional = true }
+serde = { version = "1.0.230", optional = true, features = ["derive"] }
+serde_json = { version = "1.0.157", optional = true }
 jiff = "1"
 
 [dependencies.nom]
