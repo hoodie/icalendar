@@ -1,6 +1,8 @@
 use std::str::FromStr;
 
-use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, TimeZone as _, Utc};
+#[cfg(feature = "chrono-tz")]
+use chrono::TimeZone;
+use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, Utc};
 
 use crate::{Property, ValueType};
 
@@ -10,7 +12,9 @@ const NAIVE_DATE_FORMAT: &str = "%Y%m%d";
 
 // #[deprecated(note = "use `CalendarDateTime::from_str` if you can")]
 pub(crate) fn parse_utc_date_time(s: &str) -> Option<DateTime<Utc>> {
-    Utc.datetime_from_str(s, UTC_DATE_TIME_FORMAT).ok()
+    NaiveDateTime::parse_from_str(s, UTC_DATE_TIME_FORMAT)
+        .ok()
+        .map(|dt| dt.and_utc())
 }
 
 pub(crate) fn parse_naive_date_time(s: &str) -> Option<NaiveDateTime> {
@@ -158,7 +162,7 @@ impl CalendarDateTime {
 
     /// Create a new instance with the given timezone
     #[cfg(feature = "chrono-tz")]
-    pub fn from_date_time<TZ: chrono::TimeZone<Offset = O>, O: chrono_tz::OffsetName>(
+    pub fn from_date_time<TZ: TimeZone<Offset = O>, O: chrono_tz::OffsetName>(
         dt: DateTime<TZ>,
     ) -> Self {
         Self::WithTimezone {
@@ -348,9 +352,7 @@ impl DatePerhapsTime {
 /// TODO: make public or delete
 #[cfg(feature = "chrono-tz")]
 #[allow(dead_code)]
-pub fn with_timezone<T: chrono::TimeZone + chrono_tz::OffsetName>(
-    dt: DateTime<T>,
-) -> DatePerhapsTime {
+pub fn with_timezone<T: TimeZone + chrono_tz::OffsetName>(dt: DateTime<T>) -> DatePerhapsTime {
     CalendarDateTime::WithTimezone {
         date_time: dt.naive_local(),
         tzid: dt.timezone().tz_id().to_owned(),
@@ -458,8 +460,9 @@ impl From<time::PrimitiveDateTime> for DatePerhapsTime {
     fn from(datetime: time::PrimitiveDateTime) -> Self {
         let utc = datetime.assume_utc();
         Self::DateTime(CalendarDateTime::Floating(
-            NaiveDateTime::from_timestamp_opt(utc.unix_timestamp(), utc.nanosecond())
-                .expect("bug: invalid date"),
+            DateTime::from_timestamp(utc.unix_timestamp(), utc.nanosecond())
+                .expect("bug: invalid date")
+                .naive_utc(),
         ))
     }
 }
@@ -473,8 +476,8 @@ impl TryFrom<&crate::parser::Property<'_>> for DatePerhapsTime {
 
         // UTC is here first because lots of fields MUST be UTC, so it should,
         // in practice, be more common that others.
-        if let Ok(utc_dt) = Utc.datetime_from_str(val, "%Y%m%dT%H%M%SZ") {
-            return Ok(Self::DateTime(CalendarDateTime::Utc(utc_dt)));
+        if let Ok(dt) = NaiveDateTime::parse_from_str(val, "%Y%m%dT%H%M%SZ") {
+            return Ok(Self::DateTime(CalendarDateTime::Utc(dt.and_utc())));
         };
 
         if let Ok(naive_date) = NaiveDate::parse_from_str(val, "%Y%m%d") {
@@ -503,6 +506,7 @@ impl TryFrom<&crate::parser::Property<'_>> for DatePerhapsTime {
 #[cfg(all(test, feature = "parser"))]
 mod try_from_tests {
     use super::*;
+    use chrono::TimeZone;
 
     #[test]
     fn try_from_utc_dt() {
@@ -516,7 +520,7 @@ mod try_from_tests {
         };
 
         let result = DatePerhapsTime::try_from(&prop);
-        let expected = Utc.ymd(2022, 7, 16).and_hms(14, 15, 0);
+        let expected = Utc.with_ymd_and_hms(2022, 7, 16, 14, 15, 0).unwrap();
 
         assert_eq!(
             result,
@@ -536,7 +540,7 @@ mod try_from_tests {
         };
 
         let result = DatePerhapsTime::try_from(&prop);
-        let expected = NaiveDate::from_ymd(1997, 7, 14);
+        let expected = NaiveDate::from_ymd_opt(1997, 7, 14).unwrap();
 
         assert_eq!(result, Ok(DatePerhapsTime::Date(expected)));
     }
@@ -559,7 +563,10 @@ mod try_from_tests {
         };
 
         let result = DatePerhapsTime::try_from(&prop);
-        let expected = NaiveDate::from_ymd(2022, 7, 16).and_hms(14, 15, 0);
+        let expected = NaiveDate::from_ymd_opt(2022, 7, 16)
+            .unwrap()
+            .and_hms_opt(14, 15, 0)
+            .unwrap();
 
         assert_eq!(
             result,
@@ -604,7 +611,10 @@ mod try_from_tests {
         };
 
         let result = DatePerhapsTime::try_from(&prop);
-        let expected = NaiveDate::from_ymd(2022, 7, 16).and_hms(14, 15, 0);
+        let expected = NaiveDate::from_ymd_opt(2022, 7, 16)
+            .unwrap()
+            .and_hms_opt(14, 15, 0)
+            .unwrap();
 
         assert_eq!(
             result,

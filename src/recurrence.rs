@@ -440,10 +440,10 @@ mod test_rdates {
             .dates;
 
         let expected = vec![
-            Berlin.ymd(2026, 1, 5).and_hms(9, 0, 0),
-            Berlin.ymd(2026, 1, 6).and_hms(9, 0, 0),
-            Berlin.ymd(2026, 1, 7).and_hms(9, 0, 0),
-            Berlin.ymd(2026, 1, 8).and_hms(9, 0, 0),
+            Berlin.with_ymd_and_hms(2026, 1, 5, 9, 0, 0).unwrap(),
+            Berlin.with_ymd_and_hms(2026, 1, 6, 9, 0, 0).unwrap(),
+            Berlin.with_ymd_and_hms(2026, 1, 7, 9, 0, 0).unwrap(),
+            Berlin.with_ymd_and_hms(2026, 1, 8, 9, 0, 0).unwrap(),
             // December instance should be excluded by EXDATE
             // Berlin.ymd(2026, 12, 7).and_hms(9, 0, 0)
             // Emergency session should be included by RDATE
