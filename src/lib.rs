@@ -1,5 +1,4 @@
 #![cfg_attr(feature = "parser", doc = include_str!("../README.md"))]
-#![allow(deprecated)]
 #![warn(
     missing_docs,
     missing_copy_implementations,

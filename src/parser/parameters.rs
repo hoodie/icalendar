@@ -6,7 +6,7 @@ use nom::{
     combinator::{eof, opt},
     error::{ContextError, ParseError},
     multi::{many0, many0_count},
-    sequence::{delimited, preceded, separated_pair, tuple},
+    sequence::{delimited, preceded, separated_pair},
 };
 
 #[cfg(test)]
@@ -169,7 +169,7 @@ where
     E: ParseError<&'i str> + ContextError<&'i str>,
 {
     preceded(
-        tuple((tag(";"), space0)),
+        (tag(";"), space0),
         separated_pair(
             valid_key_sequence_cow, //key
             tag("="),
@@ -192,9 +192,9 @@ fn base_parameter<'i, E>(input: &'i str) -> IResult<&'i str, Parameter<'i>, E>
 where
     E: ParseError<&'i str> + ContextError<&'i str>,
 {
-    tuple((
+    (
         preceded(
-            tuple((tag(";"), space0)),
+            (tag(";"), space0),
             valid_key_sequence_cow, //key
         ),
         opt(preceded(
@@ -207,9 +207,9 @@ where
             .map(ParseString::from),
         ))
         .map(remove_empty_string_parsed),
-    ))
-    .map(|(key, val)| Parameter { key, val })
-    .parse(input)
+    )
+        .map(|(key, val)| Parameter { key, val })
+        .parse(input)
 }
 
 // parameter list
