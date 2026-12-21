@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased](https://github.com/hoodie/icalendar/compare/v0.17.17...da43240112e32ed85c4d722af5adb6e0ce352a11) (2026-12-02)
+## [Unreleased](https://github.com/hoodie/icalendar/compare/v0.17.17...433778cf2abe7a2b1ae56110759c8a43bc61e76c) (2026-12-21)
 
 ### ⚠ BREAKING CHANGE
 
@@ -25,6 +25,11 @@ Raw RRULE, RDATE, EXDATE, and RECURRENCE-ID remain.
 ([7c536ff](https://github.com/hoodie/icalendar/commit/7c536ff6a6b47942f9bd0980efcb73962ddccfdc))
 * add resolved date getters
 ([1d6db0c](https://github.com/hoodie/icalendar/commit/1d6db0cf42658d1ac0fc536d36e2c57fede6f0b3))
+
+### Fixes
+
+* **strict-date:** apply strict-dates consistently
+([433778c](https://github.com/hoodie/icalendar/commit/433778cf2abe7a2b1ae56110759c8a43bc61e76c))
 
 ### [v0.17.17](https://github.com/hoodie/icalendar/compare/v0.17.16...v0.17.17) (2026-10-27)
 
