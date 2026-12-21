@@ -3,7 +3,7 @@
 set -xe
 
 current_branch=`git rev-parse --abbrev-ref HEAD`
-release_branch="main"
+release_branch="0.17.x"
 
 
 if [ "${current_branch}" != "${release_branch}" ]; then
