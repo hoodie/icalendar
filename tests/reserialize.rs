@@ -50,3 +50,74 @@ fn reserialization() {
     println!("{reserialized}");
     assert_eq!(SAMPLE, reserialized);
 }
+
+const ESCAPED: &str = r#"BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Example\, Inc.//EN
+BEGIN:VEVENT
+SUMMARY:Lunch\, then a walk\; bring shoes
+DESCRIPTION;ALTREP="http://example.com/a.html":Line one\nLine two
+LOCATION:C:\\new\\nice
+COMMENT:a "quoted" word: fine
+CATEGORIES:Work,Room A\, 2nd floor
+RESOURCES:Projector,a\;b
+X-NOTE;VALUE=TEXT:one\, two\nthree
+X-LINK;VALUE=URI:http://example.com/a,b;c
+URL:http://example.com/?a=1,2;b=3
+REQUEST-STATUS:2.0;Success
+CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://example.com/call
+ORGANIZER;CN="Doe; Jane":mailto:jane@example.com
+ATTENDEE;CN="Doe, John":mailto:john@example.com
+ATTENDEE;MEMBER="mailto:a@example.com","mailto:b@example.com":mailto:c@d.e
+END:VEVENT
+END:VCALENDAR
+"#;
+
+#[test]
+fn reserialization_keeps_escapes_and_quotes() {
+    let sample = ESCAPED.replace('\n', "\r\n");
+
+    let reserialized = icalendar::parser::read_calendar(&sample)
+        .unwrap()
+        .to_string();
+    assert_eq!(sample, reserialized);
+}
+
+#[test]
+fn converted_calendar_is_written_like_the_original() {
+    use icalendar::{Calendar, Component, Event, Property};
+
+    let calendar = Calendar::new()
+        .push(
+            Event::new()
+                .uid("1")
+                .add_property("DTSTAMP", "20261222T120000Z")
+                .summary("Lunch, then a walk; bring shoes")
+                .description("Line one\nC:\\new\\nice")
+                .location("Room \"A\", 2nd floor")
+                .categories(["Work", "Room A, 2nd floor"])
+                .append_property(
+                    Property::new("ORGANIZER", "mailto:jane@example.com")
+                        .add_parameter("CN", "Doe, Jane")
+                        .add_parameter("DIR", "http://example.com/jane")
+                        .done(),
+                )
+                .append_property(
+                    Property::new("X-NOTE", "one, two\nthree")
+                        .add_parameter("VALUE", "TEXT")
+                        .done(),
+                )
+                .done(),
+        )
+        .done();
+
+    let sorted_lines = |text: &str| {
+        let mut lines: Vec<_> = text.lines().map(str::to_owned).collect();
+        lines.sort();
+        lines
+    };
+
+    let expected = calendar.to_string();
+    let converted = icalendar::parser::Calendar::from(calendar).to_string();
+    assert_eq!(sorted_lines(&expected), sorted_lines(&converted));
+}
