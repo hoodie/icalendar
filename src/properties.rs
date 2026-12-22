@@ -162,7 +162,7 @@ impl Property {
         }
     }
 
-    fn quote_special_chars(input: &str) -> String {
+    pub(crate) fn quote_special_chars(input: &str) -> String {
         // Already quoted (e.g. pre-quoted multi-value URI lists like
         // `"mailto:a@b.com","mailto:c@d.com"`): emit as-is to avoid
         // wrapping in an extra outer pair of double-quotes.
