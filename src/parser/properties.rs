@@ -37,9 +37,9 @@ const MULTIS: [&str; 13] = [
     "FREEBUSY",
     "IANA-PROP",
     "RDATE",
-    "RELATED",
+    "RELATED-TO",
+    "REQUEST-STATUS",
     "RESOURCES",
-    "RSTATUS",
     "X-PROP",
 ];
 
