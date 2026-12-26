@@ -404,7 +404,8 @@ pub(crate) fn fold_line(line: &str) -> String {
     let mut pos = 0;
     let mut next_pos = LIMIT;
 
-    while bytes_remaining > LIMIT {
+    // Continuation lines start with a space, which counts towards the limit.
+    while bytes_remaining > if pos == 0 { LIMIT } else { LIMIT - 1 } {
         let pos_is_whitespace = |line: &str, next_pos| {
             line.chars()
                 .nth(next_pos)
@@ -453,6 +454,19 @@ mod tests {
         let expected = "Content lines shouldn't be folded in the middle \
              of a UTF-8 character. 老\r\n 虎.";
         assert_eq!(expected, fold_line(line));
+    }
+
+    #[test]
+    fn fold_line_continuation_lines_stay_within_limit() {
+        // 150 octets: the second line holds the last 75 octets plus its leading space
+        for len in [75, 76, 149, 150, 151, 224, 225, 300] {
+            let line = "a".repeat(len);
+            let folded = fold_line(&line);
+            assert_eq!(folded.replace("\r\n ", ""), line);
+            for part in folded.split("\r\n") {
+                assert!(part.len() <= 75, "{len}: {} octets", part.len());
+            }
+        }
     }
 
     #[test]
