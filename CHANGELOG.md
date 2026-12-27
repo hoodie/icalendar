@@ -1,5 +1,12 @@
 # Changelog
 
+### [v0.17.19](https://github.com/hoodie/icalendar/compare/v0.17.18...v0.17.19) (2026-12-27)
+
+#### Fixes
+
+* keep escapes and quotes when printing a parsed calendar
+([bf89c50](https://github.com/hoodie/icalendar/commit/bf89c50757233ff4108552cad2ff7c1e7b55372f))
+
 ### [v0.17.18](https://github.com/hoodie/icalendar/compare/v0.17.17...v0.17.18) (2026-12-21)
 
 #### Fixes
