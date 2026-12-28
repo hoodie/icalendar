@@ -103,6 +103,11 @@ impl ValueType {
             // "An IANA-registered property name" => Any parameter can be specified on this property.
             n if n.starts_with("X-") => Some(Text), // any type 3.8.8.2
             "REQUEST-STATUS" => Some(Text),         // 3.8.8.3
+
+            "NAME" => Some(Text), // RFC 7986, 5.1, also used by VVENUE
+            // VVENUE, draft-norris-ical-venue
+            "STREET-ADDRESS" | "EXTENDED-ADDRESS" | "LOCALITY" | "REGION" | "COUNTRY"
+            | "POSTAL-CODE" => Some(Text),
             _ => None,
         }
     }
