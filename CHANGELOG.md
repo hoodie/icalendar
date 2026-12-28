@@ -1,5 +1,12 @@
 # Changelog
 
+### [v0.17.22](https://github.com/hoodie/icalendar/compare/v0.17.21...v0.17.22) (2026-12-28)
+
+#### Fixes
+
+* escape calendar names and venue addresses as TEXT values
+([5f728af](https://github.com/hoodie/icalendar/commit/5f728af7ec158240140158133f29009afcacd461))
+
 ### [v0.17.21](https://github.com/hoodie/icalendar/compare/v0.17.20...v0.17.21) (2026-12-28)
 
 #### Fixes
