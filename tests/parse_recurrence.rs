@@ -170,3 +170,51 @@ fn parse_recurrence() {
     let datetimes: Vec<DateTime<Tz>> = rrules.all(10).dates;
     assert_eq!(datetimes, expected_datetimes_b);
 }
+
+#[test]
+fn all_day_recurrence_dates_use_calendar_timezone() {
+    let calendar: Calendar = "BEGIN:VCALENDAR
+X-WR-TIMEZONE:America/New_York
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260307
+RRULE:FREQ=DAILY;COUNT=4
+EXDATE;VALUE=DATE:20260308,20260310
+RDATE;VALUE=DATE:20260306,20260311
+END:VEVENT
+END:VCALENDAR"
+        .parse()
+        .unwrap();
+    let event = calendar.calendar_events().next().unwrap();
+    let set = event.get_recurrence().unwrap();
+
+    // Local midnight shifts from 05:00 UTC to 04:00 UTC on the DST weekend.
+    let dates = set.all(10).dates;
+    let utc: Vec<_> = dates.iter().map(DateTime::naive_utc).collect();
+    let ny = Tz::America__New_York;
+    assert_eq!(
+        utc,
+        [6, 7, 9, 11].map(|day| ny
+            .with_ymd_and_hms(2026, 3, day, 0, 0, 0)
+            .unwrap()
+            .naive_utc())
+    );
+    assert!(dates.iter().all(|date| date.timezone() == ny));
+}
+
+#[test]
+fn all_day_exdate_can_remove_implicit_start_without_an_rrule() {
+    let calendar: Calendar = "BEGIN:VCALENDAR
+X-WR-TIMEZONE:America/New_York
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260401
+EXDATE;VALUE=DATE:20260401
+RDATE;TZID=Europe/Berlin:20260403T123000
+END:VEVENT
+END:VCALENDAR"
+        .parse()
+        .unwrap();
+    let event = calendar.calendar_events().next().unwrap();
+    let dates = event.get_recurrence().unwrap().all(10).dates;
+    assert_eq!(naive_dates(&dates), ["2026-04-03T12:30:00"]);
+    assert_eq!(dates[0].timezone(), Tz::Europe__Berlin);
+}

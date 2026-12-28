@@ -584,7 +584,7 @@ pub trait EventLike: Component {
 /// [`CalendarEvent::get_recurrence`](crate::CalendarEvent::get_recurrence).
 ///
 /// Builds an [`rrule::RRuleSet`] from `DTSTART`, `RRULE`, `RDATE`, and `EXDATE`.
-/// Pass `calendar_tz` to anchor DATE-only `DTSTART` values to a specific timezone.
+/// Pass `calendar_tz` to anchor all-day starts, inclusions and exclusions to the same timezone.
 #[cfg(feature = "recurrence")]
 pub(crate) fn build_recurrence_set(
     component: &(impl Component + ?Sized),
@@ -593,6 +593,7 @@ pub(crate) fn build_recurrence_set(
     use std::fmt::Write;
 
     let mut b = String::new();
+    let mut all_day_tz = None;
 
     if let Some(dt_start_prop) = component.properties().get("DTSTART") {
         let parsed = DatePerhapsTime::from_property(dt_start_prop);
@@ -603,6 +604,7 @@ pub(crate) fn build_recurrence_set(
         } else if let (Some(DatePerhapsTime::Date(naive_date)), Some(tz_name)) =
             (&parsed, calendar_tz)
         {
+            all_day_tz = Some(tz_name);
             writeln!(
                 b,
                 "DTSTART;TZID={}:{}T000000",
@@ -640,15 +642,22 @@ pub(crate) fn build_recurrence_set(
         writeln!(b, "RRULE:{rrule_str}").unwrap();
     }
 
-    if let Some(rdates) = component.multi_properties().get("RDATE") {
-        for rdate in rdates.iter().filter_map(|p| p.to_line().ok()) {
-            writeln!(b, "{rdate}").unwrap();
-        }
-    }
-
-    if let Some(exdates) = component.multi_properties().get("EXDATE") {
-        for exdate in exdates.iter().filter_map(|p| p.to_line().ok()) {
-            writeln!(b, "{exdate}").unwrap();
+    for key in ["RDATE", "EXDATE"] {
+        let Some(dates) = component.multi_properties().get(key) else {
+            continue;
+        };
+        for date in dates {
+            if let Some(tz) = all_day_tz
+                && date.value_type() == Some(crate::ValueType::Date)
+                && !date.params().contains_key("TZID")
+            {
+                // rrule interprets bare dates in the system timezone. Match DTSTART's midnight.
+                for day in date.value().split(',') {
+                    writeln!(b, "{key};TZID={tz}:{day}T000000").unwrap();
+                }
+            } else if let Ok(line) = date.to_line() {
+                writeln!(b, "{line}").unwrap();
+            }
         }
     }
 
