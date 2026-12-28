@@ -381,42 +381,23 @@ impl From<chrono::Duration> for Property {
 }
 
 // Fold a content line as described in RFC 5545, Section 3.1
-#[allow(clippy::indexing_slicing)]
 pub(crate) fn fold_line(line: &str) -> String {
     const LIMIT: usize = 75;
-    let len = line.len();
-    let mut ret = String::with_capacity(len + (len / LIMIT * 3));
+    let mut folded = String::with_capacity(line.len() + (line.len() / LIMIT * 3));
+    let mut line_len = 0;
 
-    let mut pos = 0;
-    let mut next_pos = LIMIT;
-
-    while next_pos < len {
-        let pos_is_whitespace = |line: &str, next_pos| {
-            line.chars()
-                .nth(next_pos)
-                .map(char::is_whitespace)
-                .unwrap_or(false)
-        };
-        if pos_is_whitespace(line, next_pos) {
-            next_pos -= 1;
+    for ch in line.chars() {
+        let char_len = ch.len_utf8();
+        if line_len + char_len > LIMIT {
+            folded.push_str("\r\n ");
+            // The continuation space counts towards the limit.
+            line_len = 1;
         }
-
-        while !line.is_char_boundary(next_pos) {
-            next_pos -= 1;
-            if pos_is_whitespace(line, next_pos) {
-                next_pos -= 1;
-            }
-        }
-        ret.push_str(&line[pos..next_pos]);
-        ret.push_str("\r\n ");
-
-        pos = next_pos;
-        // Continuation lines start with a space, which counts towards the limit.
-        next_pos += LIMIT - 1;
+        folded.push(ch);
+        line_len += char_len;
     }
 
-    ret.push_str(&line[pos..]);
-    ret
+    folded
 }
 
 #[cfg(test)]
@@ -427,8 +408,9 @@ mod tests {
 
     #[test]
     fn fold_line_short() {
-        let line = "This is a short line";
-        assert_eq!(line, fold_line(line));
+        for line in ["", "This is a short line"] {
+            assert_eq!(line, fold_line(line));
+        }
     }
 
     #[test]
@@ -450,6 +432,31 @@ mod tests {
             assert_eq!(folded.replace("\r\n ", ""), line);
             for part in folded.split("\r\n") {
                 assert!(part.len() <= 75, "{len}: {} octets", part.len());
+            }
+        }
+    }
+
+    #[test]
+    fn fold_line_preserves_whitespace_at_boundary() {
+        let prefix = "a".repeat(75);
+        let line = format!("{prefix} \t€");
+        assert_eq!(fold_line(&line), format!("{prefix}\r\n  \t€"));
+    }
+
+    #[test]
+    fn fold_line_preserves_unicode_and_whitespace() {
+        for prefix_len in [0, 71, 72, 73, 74, 75] {
+            for text in ["a", "é", "€", "🦀", " ", "\t", "\u{2003}"] {
+                let line = format!("{}{}", "a".repeat(prefix_len), text.repeat(160));
+                let folded = fold_line(&line);
+                assert_eq!(folded.replace("\r\n ", ""), line);
+                for part in folded.split("\r\n") {
+                    assert!(
+                        part.len() <= 75,
+                        "{prefix_len}, {text:?}: {} octets",
+                        part.len()
+                    );
+                }
             }
         }
     }
