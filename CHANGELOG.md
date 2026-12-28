@@ -1,5 +1,12 @@
 # Changelog
 
+### [v0.17.20](https://github.com/hoodie/icalendar/compare/v0.17.19...v0.17.20) (2026-12-28)
+
+#### Fixes
+
+* use the calendar timezone for all-day RDATE and EXDATE
+([845415b](https://github.com/hoodie/icalendar/commit/845415b18baceb83a0b9b37690e2d85a0b7debf0))
+
 ### [v0.17.19](https://github.com/hoodie/icalendar/compare/v0.17.18...v0.17.19) (2026-12-27)
 
 #### Fixes
