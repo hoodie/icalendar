@@ -399,13 +399,11 @@ pub(crate) fn fold_line(line: &str) -> String {
     const LIMIT: usize = 75;
     let len = line.len();
     let mut ret = String::with_capacity(len + (len / LIMIT * 3));
-    let mut bytes_remaining = len;
 
     let mut pos = 0;
     let mut next_pos = LIMIT;
 
-    // Continuation lines start with a space, which counts towards the limit.
-    while bytes_remaining > if pos == 0 { LIMIT } else { LIMIT - 1 } {
+    while next_pos < len {
         let pos_is_whitespace = |line: &str, next_pos| {
             line.chars()
                 .nth(next_pos)
@@ -425,12 +423,12 @@ pub(crate) fn fold_line(line: &str) -> String {
         ret.push_str(&line[pos..next_pos]);
         ret.push_str("\r\n ");
 
-        bytes_remaining -= next_pos - pos;
         pos = next_pos;
+        // Continuation lines start with a space, which counts towards the limit.
         next_pos += LIMIT - 1;
     }
 
-    ret.push_str(&line[len - bytes_remaining..]);
+    ret.push_str(&line[pos..]);
     ret
 }
 
