@@ -85,13 +85,9 @@ impl Property<'_> {
                 write!(line, ";{}", key.as_str())?;
             }
         }
-        // TEXT is unescaped when parsing. The semicolons in `REQUEST-STATUS` separate
-        // its parts and must not be escaped.
+        // TEXT is unescaped when parsing.
         match determin_value_type(&self.name, &self.params) {
-            Some(ValueType::Text)
-                if !crate::value_types::is_text_list(self.name.as_str())
-                    && self.name != "REQUEST-STATUS" =>
-            {
+            Some(ValueType::Text) if !crate::value_types::is_text_list(self.name.as_str()) => {
                 write!(line, ":{}", crate::text::escape_text(self.val.as_str()))?
             }
             _ => write!(line, ":{}", self.val.as_str())?,
