@@ -1,5 +1,14 @@
 # Changelog
 
+### [v0.17.23](https://github.com/hoodie/icalendar/compare/v0.17.22...v0.17.23) (2026-12-30)
+
+#### Fixes
+
+* keep the separators in REQUEST-STATUS when writing a calendar
+([6840973](https://github.com/hoodie/icalendar/commit/6840973cc106db31e182c951ed51e7b52a7ca54e))
+* keep repeated RELATED-TO and REQUEST-STATUS properties when parsing
+([ce2bc94](https://github.com/hoodie/icalendar/commit/ce2bc944afc7e55282f6e40700246e16f709e8d3))
+
 ### [v0.17.22](https://github.com/hoodie/icalendar/compare/v0.17.21...v0.17.22) (2026-12-28)
 
 #### Fixes
