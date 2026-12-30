@@ -166,7 +166,7 @@ impl Property {
         // Already quoted (e.g. pre-quoted multi-value URI lists like
         // `"mailto:a@b.com","mailto:c@d.com"`): emit as-is to avoid
         // wrapping in an extra outer pair of double-quotes.
-        if input.starts_with('"') && input.ends_with('"') {
+        if input.starts_with('"') && input.ends_with('"') || is_partly_quoted_list(input) {
             return input.to_string();
         }
         // RFC 5545 §3.1: COLON, SEMICOLON and COMMA must be quoted in a parameter value,
@@ -391,6 +391,25 @@ impl TryFrom<jiff::SignedDuration> for Property {
         let span = crate::components::duration::span_from_signed(duration)?;
         Ok(span.into())
     }
+}
+
+/// Whether this is a list with quoted and unquoted values, like `voice,"a:b"`.
+fn is_partly_quoted_list(input: &str) -> bool {
+    let mut in_quotes = false;
+    let mut items = input.split(|c| {
+        in_quotes ^= c == '"';
+        c == ',' && !in_quotes
+    });
+    input.contains('"')
+        && items.all(|item| {
+            let unquoted = item
+                .strip_prefix('"')
+                .and_then(|item| item.strip_suffix('"'));
+            match unquoted {
+                Some(value) => !value.contains('"'),
+                None => !item.contains(['"', ':', ';']),
+            }
+        })
 }
 
 // Fold a content line as described in RFC 5545, Section 3.1
