@@ -90,6 +90,14 @@ fn get_text_list<C: Component + ?Sized>(component: &C, key: &str) -> Option<Vec<
     )
 }
 
+/// Components for which RFC 5545 defines neither `DTSTAMP` nor `UID`
+/// (sections 3.6.5 and 3.6.6), so they are not added when missing.
+fn is_kind_without_uid(kind: &str) -> bool {
+    ["VTIMEZONE", "STANDARD", "DAYLIGHT", "VALARM"]
+        .iter()
+        .any(|name| kind.eq_ignore_ascii_case(name))
+}
+
 /// Implemented by everything that goes into a `Calendar`
 pub trait Component {
     /// Returns kind of component.
@@ -115,9 +123,11 @@ pub trait Component {
 
     /// Writes [`Component`] using [`std::fmt`].
     fn fmt_write<W: fmt::Write>(&self, out: &mut W) -> Result<(), fmt::Error> {
-        write_crlf!(out, "BEGIN:{}", self.component_kind())?;
+        let kind = self.component_kind();
+        let is_identified = !is_kind_without_uid(&kind);
+        write_crlf!(out, "BEGIN:{}", kind)?;
 
-        if !self.properties().contains_key("DTSTAMP") {
+        if is_identified && !self.properties().contains_key("DTSTAMP") {
             let now = Timestamp::now();
             write_crlf!(out, "DTSTAMP:{}", format_utc_date_time(now))?;
         }
@@ -126,7 +136,7 @@ pub trait Component {
             property.fmt_write(out)?;
         }
 
-        if !self.properties().contains_key("UID") {
+        if is_identified && !self.properties().contains_key("UID") {
             write_crlf!(out, "UID:{}", Uuid::new_v4())?;
         }
 
@@ -138,7 +148,7 @@ pub trait Component {
             component.fmt_write(out)?;
         }
 
-        write_crlf!(out, "END:{}", self.component_kind())?;
+        write_crlf!(out, "END:{}", kind)?;
         Ok(())
     }
 
