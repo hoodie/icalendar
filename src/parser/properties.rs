@@ -99,6 +99,15 @@ impl Property<'_> {
     pub(crate) fn is_multi_property(&self) -> bool {
         MULTIS.contains(&self.name.as_str())
     }
+
+    /// `X-` properties and those not defined in RFC 5545, like `CONFERENCE` or `IMAGE`.
+    /// They may occur more than once, but usually they don't.
+    pub(crate) fn is_extension(&self) -> bool {
+        let name = self.name.as_str();
+        name.get(..2)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("X-"))
+            || ValueType::by_name(name).is_none()
+    }
 }
 
 impl fmt::Display for Property<'_> {
