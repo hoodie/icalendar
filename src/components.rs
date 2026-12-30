@@ -233,7 +233,7 @@ pub trait Component {
 
     /// Defines the relative priority.
     ///
-    /// Ranges from 0 to 10, larger values will be clamped to 9.
+    /// Ranges from 0 to 9, larger values will be clamped to 9.
     /// 9 is the lowest priority.
     fn priority(&mut self, priority: u32) -> &mut Self {
         let priority = std::cmp::min(priority, 9);
@@ -254,10 +254,10 @@ pub trait Component {
 
     /// Gets the relative priority.
     ///
-    /// Ranges from 0 to 10.
+    /// Ranges from 0 to 9, other values are ignored.
     fn get_priority(&self) -> Option<u32> {
         let priority = self.property_value("PRIORITY")?.parse().ok()?;
-        if priority <= 10 { Some(priority) } else { None }
+        if priority <= 9 { Some(priority) } else { None }
     }
 
     /// Prints to stdout
