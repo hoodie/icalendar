@@ -67,6 +67,27 @@ fn repeated_request_status_is_kept() {
 }
 
 #[test]
+fn request_status_is_written_as_read() {
+    let lines = [
+        "REQUEST-STATUS:2.0;Success",
+        r"REQUEST-STATUS:2.8;Success\, RRULE ignored;RRULE:FREQ=DAILY\;COUNT=2",
+    ];
+    let calendar = parse("VEVENT", &lines);
+
+    let written = calendar.to_string();
+    let reserialized = icalendar::parser::read_calendar(&written)
+        .unwrap()
+        .to_string();
+    for text in [written, reserialized] {
+        let status_lines: Vec<_> = text
+            .lines()
+            .filter(|line| line.starts_with("REQUEST-STATUS"))
+            .collect();
+        assert_eq!(status_lines, lines);
+    }
+}
+
+#[test]
 fn other_properties_are_sorted_as_before() {
     let calendar = parse(
         "VEVENT",

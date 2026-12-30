@@ -35,12 +35,14 @@ pub enum ValueType {
     UtcOffset,
 }
 
-/// Properties whose value is a comma-separated list of TEXT values (RFC 5545
-/// sections 3.8.1.2 and 3.8.1.10). Their value is kept escaped, because
-/// unescaping it would merge the separating commas with escaped commas.
+/// Properties whose value is made of several TEXT values, separated by commas in
+/// `CATEGORIES` and `RESOURCES` (RFC 5545 sections 3.8.1.2 and 3.8.1.10) and by
+/// semicolons in `REQUEST-STATUS` (section 3.8.8.3). Their value is kept escaped,
+/// because unescaping it would merge the separators with escaped characters.
 pub(crate) fn is_text_list(property_name: &str) -> bool {
     property_name.eq_ignore_ascii_case("CATEGORIES")
         || property_name.eq_ignore_ascii_case("RESOURCES")
+        || property_name.eq_ignore_ascii_case("REQUEST-STATUS")
 }
 
 impl ValueType {
