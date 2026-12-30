@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use nom::{
     Finish, IResult, Parser,
     branch::alt,
-    bytes::complete::tag,
+    bytes::complete::{tag, tag_no_case},
     combinator::{all_consuming, complete, cut},
     error::{ContextError, ParseError, context},
     multi::{many_till, many0, many1},
@@ -128,7 +128,10 @@ impl<'i> TryFrom<&'i str> for Component<'i> {
 
 impl From<Component<'_>> for Other {
     fn from(component: Component) -> Self {
-        Other::from((component.name.to_string(), InnerComponent::from(component)))
+        Other::from((
+            component.name.as_str().to_ascii_uppercase(),
+            InnerComponent::from(component),
+        ))
     }
 }
 
@@ -160,11 +163,12 @@ impl From<Component<'_>> for InnerComponent {
 impl<'a> From<Component<'a>> for CalendarComponent {
     fn from(component: Component<'a>) -> CalendarComponent {
         use crate::{Event, Todo, Venue};
-        match component.name.as_ref() {
+        let name = component.name.as_str().to_ascii_uppercase();
+        match name.as_str() {
             "VEVENT" => Event::from(InnerComponent::from(component)).into(),
             "VTODO" => Todo::from(InnerComponent::from(component)).into(),
             "VVENUE" => Venue::from(InnerComponent::from(component)).into(),
-            _ => Other::from((component.name.to_string(), InnerComponent::from(component))).into(),
+            _ => Other::from((name, InnerComponent::from(component))).into(),
         }
     }
 }
@@ -259,7 +263,10 @@ where
                 line_separated(property).map(ComponentChild::Property),
             )),
         )),
-        line("END:", cut(context("mismatching end", tag(name.as_str())))),
+        line(
+            "END:",
+            cut(context("mismatching end", tag_no_case(name.as_str()))),
+        ),
     )
     .map(|(body_elements, _)| {
         let mut properties = Vec::new();

@@ -111,7 +111,7 @@ impl<'a> From<Vec<Component<'a>>> for crate::Calendar {
     fn from(mut components: Vec<Component<'a>>) -> Self {
         let root_is_calendar = components
             .first()
-            .map(|first_root| first_root.name == "VCALENDAR")
+            .map(|first_root| first_root.name.as_str().eq_ignore_ascii_case("VCALENDAR"))
             .unwrap_or(false);
 
         let components: Vec<Component<'a>> = if root_is_calendar {

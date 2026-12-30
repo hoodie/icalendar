@@ -46,7 +46,7 @@ impl<'i> TryFrom<&'i str> for Parameter<'i> {
 impl From<Parameter<'_>> for crate::properties::Parameter {
     fn from(parameter: Parameter<'_>) -> crate::properties::Parameter {
         crate::properties::Parameter::new(
-            parameter.key.as_ref(),
+            &parameter.key.as_ref().to_ascii_uppercase(),
             parameter.val.as_ref().map(AsRef::as_ref).unwrap_or(""),
         )
     }
