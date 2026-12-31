@@ -54,6 +54,7 @@ features = ["v4", "js"]
 version = "1.29"
 
 [dev-dependencies]
+criterion = "0.5.1"
 pretty_assertions = "1.4.1"
 serde_json = "1.0.157"
 
@@ -111,4 +112,9 @@ path = "examples/rdate.rs"
 [[example]]
 name = "attendee_parse"
 path = "examples/attendee_parse.rs"
+required-features = ["parser"]
+
+[[bench]]
+name = "parsing"
+harness = false
 required-features = ["parser"]

@@ -97,6 +97,10 @@ deny-bls:
 clean:
     cargo clean
 
+# Run parser and serializer benchmarks
+bench-parse:
+    cargo bench --bench parsing
+
 # Build the project
 build:
     cargo build
