@@ -13,7 +13,7 @@ use super::{
 use nom::{
     Finish, IResult, Parser,
     branch::alt,
-    bytes::complete::{tag, take_until, take_while},
+    bytes::complete::tag,
     character::complete::{line_ending, multispace0},
     combinator::{cut, opt},
     error::{ContextError, ParseError, context},
@@ -504,6 +504,23 @@ fn determin_value_type(name: &ParseString, params: &[Parameter]) -> Option<Value
         .or_else(|| ValueType::by_name(name.as_str()))
 }
 
+/// Everything up to the end of the line, which is either CRLF or LF.
+///
+/// The line ending can be missing, so that a single property can be parsed.
+fn property_value<'i, E>(input: &'i str) -> IResult<&'i str, &'i str, E>
+where
+    E: ParseError<&'i str>,
+{
+    let line_end = input.find('\n').unwrap_or(input.len());
+    let line = &input[..line_end];
+    let value = if line_end < input.len() {
+        line.strip_suffix('\r').unwrap_or(line)
+    } else {
+        line
+    };
+    Ok((&input[value.len()..], value))
+}
+
 pub fn property<'i, E>(input: &'i str) -> IResult<&'i str, Property<'i>, E>
 where
     E: ParseError<&'i str> + ContextError<&'i str>,
@@ -524,16 +541,7 @@ where
                         parameters, // params
                     ),
                     context("property separator", tag(":")), // separator
-                    context(
-                        "property value",
-                        alt((
-                            take_until("\r\n"),
-                            take_until("\n"),
-                            // this is for single line prop parsing, just so I can leave off the '\n'
-                            take_while(|_| true),
-                        ))
-                        .map(ParseString::from),
-                    ),
+                    context("property value", property_value.map(ParseString::from)),
                 ),
                 context(
                     "no-value property",
