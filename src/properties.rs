@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::{
     collections::BTreeMap,
     fmt::{self, Write},
@@ -189,14 +190,15 @@ impl Property {
 
         write!(line, "{}", self.key)?;
         for Parameter { key, val } in self.params.values() {
-            write!(line, ";{}={}", key, Self::quote_special_chars(val))?;
+            let val = replace_line_breaks(val);
+            write!(line, ";{}={}", key, Self::quote_special_chars(&val))?;
         }
         let value_type = self.value_type();
         match value_type {
             Some(ValueType::Text) if !crate::value_types::is_text_list(&self.key) => {
                 write!(line, ":{}", crate::text::escape_text(&self.val))?
             }
-            _ => write!(line, ":{}", self.val)?,
+            _ => write!(line, ":{}", replace_line_breaks(&self.val))?,
         }
         Ok(line)
     }
@@ -393,6 +395,16 @@ impl TryFrom<jiff::SignedDuration> for Property {
     }
 }
 
+/// A raw CR or LF would end the content line and start a new one, so where
+/// they cannot be escaped, line breaks become spaces.
+pub(crate) fn replace_line_breaks(value: &str) -> Cow<'_, str> {
+    if value.contains(['\r', '\n']) {
+        Cow::Owned(value.replace("\r\n", " ").replace(['\r', '\n'], " "))
+    } else {
+        Cow::Borrowed(value)
+    }
+}
+
 // Fold a content line as described in RFC 5545, Section 3.1
 pub(crate) fn fold_line(line: &str) -> String {
     const LIMIT: usize = 75;
@@ -418,6 +430,24 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    #[test]
+    fn line_breaks_cannot_start_a_new_content_line() {
+        let prop = Property::new("URL", "http://example.com\r\nSUMMARY:injected")
+            .add_parameter("X-NAME", "a\nb\rc")
+            .done();
+
+        assert_eq!(
+            "URL;X-NAME=a b c:http://example.com SUMMARY:injected",
+            prop.to_line().unwrap()
+        );
+
+        #[cfg(feature = "parser")]
+        assert_eq!(
+            "URL;X-NAME=a b c:http://example.com SUMMARY:injected\r\n",
+            crate::parser::Property::from(prop).to_string()
+        );
+    }
 
     #[test]
     fn fold_line_short() {
