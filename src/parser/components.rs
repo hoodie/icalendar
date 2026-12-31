@@ -135,22 +135,22 @@ impl From<Component<'_>> for Other {
 impl From<Component<'_>> for InnerComponent {
     fn from(component: Component) -> Self {
         let mut from_component = Self {
-            properties: component
-                .properties
-                .iter()
-                .filter(|p| !p.is_multi_property())
-                .map(|p| (p.name.clone().into_owned().into(), p.to_owned().into()))
-                .collect(),
+            properties: Default::default(),
             components: component.components.into_iter().map(Other::from).collect(),
             multi_properties: Default::default(),
         };
 
-        for p in component
-            .properties
-            .into_iter()
-            .filter(Property::is_multi_property)
-        {
-            from_component.insert_multi(p);
+        for p in component.properties {
+            if p.is_multi_property() {
+                from_component.insert_multi(p);
+                continue;
+            }
+            let is_extension = p.is_extension();
+            let p = crate::Property::from(p);
+            let previous = from_component.properties.insert(p.key().to_owned(), p);
+            if let Some(previous) = previous.filter(|_| is_extension) {
+                from_component.insert_multi(previous);
+            }
         }
 
         from_component
