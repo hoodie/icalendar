@@ -504,6 +504,8 @@ pub fn components<'i, E>(input: &'i str) -> IResult<&'i str, Vec<Component<'i>>,
 where
     E: ParseError<&'i str> + ContextError<&'i str>,
 {
+    // Text read from a file can start with a byte order mark, which is not part of the calendar.
+    let input = input.strip_prefix('\u{feff}').unwrap_or(input);
     complete(many1(all_consuming(component))).parse(input)
 }
 
