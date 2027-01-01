@@ -151,6 +151,40 @@ fn calendar_view_lengths_use_calendar_days_across_dst() {
 }
 
 #[test]
+fn event_length_across_the_repeated_hour() {
+    let first = date(2026, 11, 1)
+        .at(1, 30, 0, 0)
+        .in_tz("America/New_York")
+        .unwrap();
+    // The second 01:30 is stored in UTC to preserve the instant.
+    let second = first.checked_add(1.hour()).unwrap();
+    let calendar = Calendar::from(Event::new().starts(first).ends(&second).done());
+    let event = calendar.calendar_events().next().unwrap();
+
+    assert_eq!(event.end().unwrap().timestamp(), second.timestamp());
+    assert_eq!(event.length().unwrap().fieldwise(), 1.hour().fieldwise());
+    assert!(event.length_with(Disambiguation::Reject).is_none());
+}
+
+#[test]
+fn todo_length_counts_days_in_the_start_zone() {
+    let start = date(2026, 3, 7)
+        .at(12, 0, 0, 0)
+        .in_tz("America/New_York")
+        .unwrap();
+    let due = date(2026, 3, 8)
+        .at(17, 0, 0, 0)
+        .in_tz("Europe/Berlin")
+        .unwrap();
+    let calendar = Calendar::from(Todo::new().starts(start).due(&due).done());
+    let todo = calendar.calendar_todos().next().unwrap();
+
+    // Noon to noon in New York spans 23 hours on this weekend.
+    assert_eq!(todo.length().unwrap().fieldwise(), 1.day().fieldwise());
+    assert_eq!(todo.due().unwrap().time_zone(), due.time_zone());
+}
+
+#[test]
 fn get_duration_rejects_invalid_wire_values_without_timezone() {
     use icalendar::{Component, Property};
 
