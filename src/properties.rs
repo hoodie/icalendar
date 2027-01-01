@@ -189,7 +189,11 @@ impl Property {
 
         write!(line, "{}", self.key)?;
         for Parameter { key, val } in self.params.values() {
-            write!(line, ";{}={}", key, Self::quote_special_chars(val))?;
+            if is_list_parameter(key) && !val.contains([':', ';']) {
+                write!(line, ";{key}={val}")?;
+            } else {
+                write!(line, ";{}={}", key, Self::quote_special_chars(val))?;
+            }
         }
         let value_type = self.value_type();
         match value_type {
@@ -207,6 +211,13 @@ impl Property {
         write_crlf!(out, "{}", fold_line(&line))?;
         Ok(())
     }
+}
+
+/// Parameters with a list of values that don't need quotes
+/// ([RFC 7986, Section 6](https://datatracker.ietf.org/doc/html/rfc7986#section-6)).
+/// Quoting the whole list would turn it into a single value.
+fn is_list_parameter(name: &str) -> bool {
+    name.eq_ignore_ascii_case("DISPLAY") || name.eq_ignore_ascii_case("FEATURE")
 }
 
 impl TryInto<String> for Property {
