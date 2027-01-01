@@ -63,7 +63,7 @@ pub fn read_calendar(input: &str) -> Result<Calendar<'_>, String> {
         .map(|(_, mut components)| {
             let root_is_calendar = components
                 .first()
-                .map(|first_root| first_root.name == "VCALENDAR")
+                .map(|first_root| first_root.name.as_str().eq_ignore_ascii_case("VCALENDAR"))
                 .unwrap_or(false);
 
             if root_is_calendar {

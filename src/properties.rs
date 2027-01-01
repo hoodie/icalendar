@@ -233,7 +233,7 @@ pub enum Class {
 
 impl Class {
     pub(crate) fn from_str(s: &str) -> Option<Self> {
-        match s {
+        match s.trim().to_ascii_uppercase().as_str() {
             "PUBLIC" => Some(Self::Public),
             "PRIVATE" => Some(Self::Private),
             "CONFIDENTIAL" => Some(Self::Confidential),
