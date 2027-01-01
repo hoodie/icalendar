@@ -1,12 +1,12 @@
 use nom::{
     Finish, IResult, Parser,
     branch::alt,
-    bytes::complete::{is_not, tag, take_till1},
+    bytes::complete::{tag, take_till},
     character::complete::space0,
-    combinator::{eof, opt},
+    combinator::{eof, not, opt, peek, recognize},
     error::{ContextError, ParseError},
-    multi::{many0, many0_count},
-    sequence::{delimited, preceded, separated_pair},
+    multi::{many0, separated_list1},
+    sequence::{delimited, preceded, separated_pair, terminated},
 };
 
 #[cfg(test)]
@@ -144,24 +144,26 @@ where
     alt((pair_parameter, base_parameter)).parse(input)
 }
 
-fn quoted_parameter_value<'i, E>(input: &'i str) -> IResult<&'i str, &'i str, E>
+/// `param-value *("," param-value)` of [RFC 5545, Section 3.1](https://datatracker.ietf.org/doc/html/rfc5545#section-3.1)
+fn parameter_value<'i, E>(input: &'i str) -> IResult<&'i str, &'i str, E>
 where
     E: ParseError<&'i str> + ContextError<&'i str>,
 {
-    let (remaining, first) = delimited(tag("\""), is_not("\""), tag("\"")).parse(input)?;
-    let (remaining, additional_values) = many0_count(preceded(
-        tag(","),
-        delimited(tag("\""), is_not("\""), tag("\"")),
-    ))
-    .parse(remaining)?;
-
-    // Keep list delimiters so attendee conversion and serialization retain every address.
-    let value = if additional_values == 0 {
-        first
-    } else {
-        &input[..input.len() - remaining.len()]
+    let end_of_value = || peek(alt((eof, tag(","), tag(";"), tag(":"))));
+    let quoted = || {
+        terminated(
+            delimited(tag("\""), take_till(|c| c == '"'), tag("\"")),
+            end_of_value(),
+        )
     };
-    Ok((remaining, value))
+    let unquoted = take_till(|c| matches!(c, ',' | ';' | ':'));
+
+    alt((
+        terminated(quoted(), not(tag(","))),
+        // Keep list delimiters so attendee conversion and serialization retain every value.
+        recognize(separated_list1(tag(","), alt((quoted(), unquoted)))),
+    ))
+    .parse(input)
 }
 
 fn pair_parameter<'i, E>(input: &'i str) -> IResult<&'i str, Parameter<'i>, E>
@@ -173,12 +175,7 @@ where
         separated_pair(
             valid_key_sequence_cow, //key
             tag("="),
-            opt(alt((
-                eof,
-                quoted_parameter_value,
-                take_till1(|x| x == ';' || x == ':'),
-            )))
-            .map(remove_empty_string),
+            opt(parameter_value).map(remove_empty_string),
         ),
     )
     .map(|(key, val)| Parameter {
@@ -197,16 +194,8 @@ where
             (tag(";"), space0),
             valid_key_sequence_cow, //key
         ),
-        opt(preceded(
-            tag("="),
-            alt((
-                eof,
-                quoted_parameter_value,
-                take_till1(|x| x == ';' || x == ':'),
-            ))
-            .map(ParseString::from),
-        ))
-        .map(remove_empty_string_parsed),
+        opt(preceded(tag("="), parameter_value.map(ParseString::from)))
+            .map(remove_empty_string_parsed),
     )
         .map(|(key, val)| Parameter { key, val })
         .parse(input)
