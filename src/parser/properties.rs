@@ -101,7 +101,9 @@ impl Property<'_> {
     }
 
     pub(crate) fn is_multi_property(&self) -> bool {
-        MULTIS.contains(&self.name.as_str())
+        MULTIS
+            .iter()
+            .any(|name| self.name.as_str().eq_ignore_ascii_case(name))
     }
 
     /// `X-` properties and those not defined in RFC 5545, like `CONFERENCE` or `IMAGE`.
@@ -134,12 +136,13 @@ impl<'i> TryFrom<&'i str> for Property<'i> {
 impl From<Property<'_>> for crate::Property {
     fn from(parsed: Property<'_>) -> Self {
         Self {
-            key: parsed.name.as_ref().to_owned(),
+            // names are case-insensitive, the getters expect uppercase
+            key: parsed.name.as_ref().to_ascii_uppercase(),
             val: parsed.val.as_ref().to_owned(),
             params: parsed
                 .params
                 .into_iter()
-                .map(|p| (p.key.as_ref().to_owned(), p.into()))
+                .map(|p| (p.key.as_ref().to_ascii_uppercase(), p.into()))
                 .collect(),
         }
     }
@@ -511,7 +514,7 @@ fn parse_property_with_no_value() {
 fn determin_value_type(name: &ParseString, params: &[Parameter]) -> Option<ValueType> {
     params
         .iter()
-        .find(|param| param.key == "VALUE")
+        .find(|param| param.key.as_str().eq_ignore_ascii_case("VALUE"))
         .and_then(|Parameter { val, .. }| val.as_ref())
         .and_then(|typ| ValueType::from_str(typ.as_str()).ok())
         .or_else(|| ValueType::by_name(name.as_str()))

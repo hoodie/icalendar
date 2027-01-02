@@ -47,12 +47,8 @@ pub(crate) fn is_text_list(property_name: &str) -> bool {
 
 impl ValueType {
     pub(crate) fn by_name(name: &str) -> Option<Self> {
-        if name.chars().any(char::is_lowercase) {
-            // eprintln!("property_name must be uppercase");
-            return None;
-        }
         use ValueType::*;
-        match name {
+        match name.to_ascii_uppercase().as_str() {
             // 3.7.0 calendar properties
             "CALSCALE" => Some(Text), // 3.7.1
             "METHOD" => Some(Text),   // 3.7.2
@@ -131,7 +127,7 @@ impl FromStr for ValueType {
     type Err = ();
 
     fn from_str(val: &str) -> Result<Self, Self::Err> {
-        match val {
+        match val.to_ascii_uppercase().as_str() {
             "BINARY" => Ok(Self::Binary),
             "BOOLEAN" => Ok(Self::Boolean),
             "CAL-ADDRESS" => Ok(Self::CalAddress),

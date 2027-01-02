@@ -167,7 +167,7 @@ impl Property {
         // Already quoted (e.g. pre-quoted multi-value URI lists like
         // `"mailto:a@b.com","mailto:c@d.com"`): emit as-is to avoid
         // wrapping in an extra outer pair of double-quotes.
-        if input.starts_with('"') && input.ends_with('"') {
+        if input.starts_with('"') && input.ends_with('"') || is_partly_quoted_list(input) {
             return input.to_string();
         }
         // RFC 5545 §3.1: COLON, SEMICOLON and COMMA must be quoted in a parameter value,
@@ -191,7 +191,11 @@ impl Property {
         write!(line, "{}", self.key)?;
         for Parameter { key, val } in self.params.values() {
             let val = replace_line_breaks(val);
-            write!(line, ";{}={}", key, Self::quote_special_chars(&val))?;
+            if is_list_parameter(key) && !val.contains([':', ';']) {
+                write!(line, ";{key}={val}")?;
+            } else {
+                write!(line, ";{}={}", key, Self::quote_special_chars(&val))?;
+            }
         }
         let value_type = self.value_type();
         match value_type {
@@ -209,6 +213,13 @@ impl Property {
         write_crlf!(out, "{}", fold_line(&line))?;
         Ok(())
     }
+}
+
+/// Parameters with a list of values that don't need quotes
+/// ([RFC 7986, Section 6](https://datatracker.ietf.org/doc/html/rfc7986#section-6)).
+/// Quoting the whole list would turn it into a single value.
+fn is_list_parameter(name: &str) -> bool {
+    name.eq_ignore_ascii_case("DISPLAY") || name.eq_ignore_ascii_case("FEATURE")
 }
 
 impl TryInto<String> for Property {
@@ -235,7 +246,7 @@ pub enum Class {
 
 impl Class {
     pub(crate) fn from_str(s: &str) -> Option<Self> {
-        match s {
+        match s.trim().to_ascii_uppercase().as_str() {
             "PUBLIC" => Some(Self::Public),
             "PRIVATE" => Some(Self::Private),
             "CONFIDENTIAL" => Some(Self::Confidential),
@@ -403,6 +414,25 @@ pub(crate) fn replace_line_breaks(value: &str) -> Cow<'_, str> {
     } else {
         Cow::Borrowed(value)
     }
+}
+
+/// Whether this is a list with quoted and unquoted values, like `voice,"a:b"`.
+fn is_partly_quoted_list(input: &str) -> bool {
+    let mut in_quotes = false;
+    let mut items = input.split(|c| {
+        in_quotes ^= c == '"';
+        c == ',' && !in_quotes
+    });
+    input.contains('"')
+        && items.all(|item| {
+            let unquoted = item
+                .strip_prefix('"')
+                .and_then(|item| item.strip_suffix('"'));
+            match unquoted {
+                Some(value) => !value.contains('"'),
+                None => !item.contains(['"', ':', ';']),
+            }
+        })
 }
 
 // Fold a content line as described in RFC 5545, Section 3.1
