@@ -31,6 +31,14 @@ fn resolve_duration_end(
     start.checked_add(parse_duration(duration?)?).ok()
 }
 
+fn calendar_length(start: ZonedDateTime, mut end: ZonedDateTime) -> Option<Span> {
+    // Jiff requires a common time zone to count calendar days.
+    if end.time_zone() != start.time_zone() {
+        end = end.with_time_zone(start.time_zone().clone());
+    }
+    start.until((Unit::Day, &end)).ok()
+}
+
 /// Accepted by [`Calendar::timezone`].
 ///
 /// Implemented for:
@@ -472,7 +480,7 @@ impl<'a> CalendarEvent<'a> {
         )
     }
 
-    /// Calendar length between the resolved start and end, including days across DST.
+    /// Calendar length between the resolved start and end, counting days in the start's time zone.
     ///
     /// Unlike [`Event::get_duration`], this also works with `DTEND` and may
     /// return a differently expressed span than the stored `DURATION`.
@@ -484,9 +492,7 @@ impl<'a> CalendarEvent<'a> {
     ///
     /// See [`length`](Self::length) for the difference from [`Event::get_duration`].
     pub fn length_with(&self, policy: Disambiguation) -> Option<Span> {
-        self.start_with(policy)?
-            .until((Unit::Day, &self.end_with(policy)?))
-            .ok()
+        calendar_length(self.start_with(policy)?, self.end_with(policy)?)
     }
 }
 
@@ -553,7 +559,7 @@ impl<'a> CalendarTodo<'a> {
         )
     }
 
-    /// Calendar length between the resolved start and due date, including days across DST.
+    /// Calendar length between the resolved start and due date, counting days in the start's time zone.
     ///
     /// Unlike [`Todo::get_duration`], this also works with `DUE` and may
     /// return a differently expressed span than the stored `DURATION`.
@@ -565,9 +571,7 @@ impl<'a> CalendarTodo<'a> {
     ///
     /// See [`length`](Self::length) for the difference from [`Todo::get_duration`].
     pub fn length_with(&self, policy: Disambiguation) -> Option<Span> {
-        self.start_with(policy)?
-            .until((Unit::Day, &self.due_with(policy)?))
-            .ok()
+        calendar_length(self.start_with(policy)?, self.due_with(policy)?)
     }
 }
 
