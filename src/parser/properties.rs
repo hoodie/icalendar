@@ -70,13 +70,13 @@ impl Property<'_> {
         write!(line, "{}", self.name.as_str())?;
         for Parameter { key, val } in &self.params {
             if let Some(val) = val {
-                let val = val.as_str();
+                let val = crate::properties::replace_line_breaks(val.as_str());
                 // The parser strips the quotes, so put them back where they are needed.
                 // A comma is only quoted in `CN`, elsewhere it can separate the values
                 // of a list, like in `FEATURE=AUDIO,VIDEO`.
                 let is_common_name = key.as_str().eq_ignore_ascii_case("CN");
                 if val.contains([':', ';']) || (is_common_name && val.contains(',')) {
-                    let quoted = crate::Property::quote_special_chars(val);
+                    let quoted = crate::Property::quote_special_chars(&val);
                     write!(line, ";{}={}", key.as_str(), quoted)?;
                 } else {
                     write!(line, ";{}={}", key.as_str(), val)?;
@@ -90,7 +90,11 @@ impl Property<'_> {
             Some(ValueType::Text) if !crate::value_types::is_text_list(self.name.as_str()) => {
                 write!(line, ":{}", crate::text::escape_text(self.val.as_str()))?
             }
-            _ => write!(line, ":{}", self.val.as_str())?,
+            _ => write!(
+                line,
+                ":{}",
+                crate::properties::replace_line_breaks(self.val.as_str())
+            )?,
         }
         write_crlf!(out, "{}", fold_line(&line))?;
         Ok(())
